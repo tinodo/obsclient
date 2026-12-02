@@ -222,7 +222,8 @@ from OBS Studio (and broadcasts a custom event, which OBS Studio forwards and fo
 `OBS_LIVE_SOAK_SEED` runs the same chaos again. The proxy itself is tried on every build (`ChaosProxyTests`, with the fake server).
 
 `.github/workflows/live-obs.yml` runs the same tests on Linux in CI, against **two** OBS Studios: the newest release (from the PPA of the OBS
-project) and the one that Ubuntu 24.04 has itself, OBS Studio 30.0.2 with obs-websocket 5.3.4 (the PPA only keeps a version for a month, so it
+project) and the one that Ubuntu 24.04 has itself, OBS Studio 30.0.2 with obs-websocket 5.3.4 (the two jobs are called *Live tests - newest OBS Studio
+(OBS PPA, Linux)* and *Live tests - older OBS Studio 30 (Ubuntu 24.04, Linux)*; the PPA only keeps a version for a month, so it
 cannot be asked for an older one, and Ubuntu has no packages of 28 and 29). Each runs in a virtual display (Xvfb), with its own configuration and
 port (the runner is thrown away, so nothing is at risk there); the configuration is written in the files of both generations (`global.ini`, with
 the settings of obs-websocket 5.3, and `user.ini` and `config.json`). obs-websocket has UUIDs from 5.4.0 (OBS Studio 30.1.0), so the leg of 30.0.2
