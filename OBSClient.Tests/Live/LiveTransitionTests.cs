@@ -107,6 +107,10 @@ namespace OBSStudioClient.Tests.Live
 
             public string[] Whats => this.All.Select(entry => entry.What).ToArray();
 
+            // The model shows that no transition runs before it has told what it heard of it, and OBS Studio sends the end of a cut about 100 ms after the end of its video: what is
+            // heard next is only the next transition when a test has waited for this first.
+            public bool HeardTheEnd => this.All.Any(entry => entry.What == "Ended");
+
             public TimeSpan? When(string what)
             {
                 return this.All.Where(entry => entry.What == what).Select(entry => (TimeSpan?)entry.At).FirstOrDefault();
@@ -579,7 +583,7 @@ namespace OBSStudioClient.Tests.Live
                 }
 
                 await a.SwitchToAsync();
-                Assert.True(await AsyncTestHelpers.WaitUntilAsync(() => !model.Transitions.IsRunning, Wait), "The transition to the first scene did not end.");
+                Assert.True(await AsyncTestHelpers.WaitUntilAsync(() => !model.Transitions.IsRunning && heard.HeardTheEnd, Wait), "The transition to the first scene did not end.");
                 await model.SetStudioModeEnabledAsync(true);
                 await b.SwitchToPreviewAsync();
                 await live.AssertModelEqualsObsAsync("before the transition of studio mode was triggered");
@@ -770,7 +774,7 @@ namespace OBSStudioClient.Tests.Live
 
                 // Switched to, the scene is shown with its own transition for as long as it says, and the current transition is not changed for it.
                 await other.SwitchToAsync();
-                Assert.True(await AsyncTestHelpers.WaitUntilAsync(() => !model.Transitions.IsRunning, Wait), "The first transition did not end.");
+                Assert.True(await AsyncTestHelpers.WaitUntilAsync(() => !model.Transitions.IsRunning && heard.HeardTheEnd, Wait), "The first transition did not end.");
                 heard.Clear();
                 await a.SwitchToAsync();
                 Assert.True(await AsyncTestHelpers.WaitUntilAsync(() => heard.Whats.Contains("VideoEnded"), Wait), $"The model said {string.Join(", ", heard.Whats)}.");
