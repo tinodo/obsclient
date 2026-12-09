@@ -80,7 +80,7 @@ internal sealed class ParameterForm : StackPanel
         ParameterKind.Enum => new EnumEditor(parameter),
         ParameterKind.Scene => new ReferenceEditor(parameter, () => this._session.Scenes),
         ParameterKind.Input => new ReferenceEditor(parameter, () => this._session.Inputs),
-        ParameterKind.Source => new ReferenceEditor(parameter, () => [.. this._session.Scenes, .. this._session.Inputs]),
+        ParameterKind.Source => new ReferenceEditor(parameter, () => (NamedReference[])[.. this._session.Scenes, .. this._session.Inputs]),
         ParameterKind.JsonObject or ParameterKind.Json => new JsonEditor(parameter),
         _ => new TextEditor(parameter),
     };

@@ -284,8 +284,8 @@ internal sealed class ObsSession
         {
             var scenes = await client.GetSceneList();
             var inputs = await client.GetInputList();
-            this.Scenes = [.. scenes.Scenes.Select(scene => new NamedReference(scene.SceneName, scene.SceneUuid)).OrderBy(scene => scene.Name, StringComparer.CurrentCultureIgnoreCase)];
-            this.Inputs = [.. inputs.Select(input => new NamedReference(input.InputName, input.InputUuid)).OrderBy(input => input.Name, StringComparer.CurrentCultureIgnoreCase)];
+            this.Scenes = (NamedReference[])[.. scenes.Scenes.Select(scene => new NamedReference(scene.SceneName, scene.SceneUuid)).OrderBy(scene => scene.Name, StringComparer.CurrentCultureIgnoreCase)];
+            this.Inputs = (NamedReference[])[.. inputs.Select(input => new NamedReference(input.InputName, input.InputUuid)).OrderBy(input => input.Name, StringComparer.CurrentCultureIgnoreCase)];
             this.ReferencesChanged?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception exception)
