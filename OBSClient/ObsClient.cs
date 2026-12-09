@@ -43,6 +43,17 @@
     {
         private readonly int _receiveBufferSize = 4096;
 
+        /// <summary>
+        /// The default of <see cref="MaxMessageSize"/>, in bytes: 128 MiB. The largest message that OBS Studio sends on purpose is the answer to
+        /// <c>GetSourceScreenshot</c>, which is a base64 text of an image of at most 4096 by 4096 pixels (about 90 MB for an uncompressed one).
+        /// </summary>
+        public const int DefaultMaxMessageSize = 128 * 1024 * 1024;
+
+        // The least that MaxMessageSize can be: the size of what the client reads from the socket at a time.
+        private const int MinimumMaxMessageSize = 4096;
+
+        private int _maxMessageSize = DefaultMaxMessageSize;
+
         private readonly int _reconnectInterval = 3000;
 
         // The time that a connection to OBS Studio is given to open (the TCP connection and the upgrade to a WebSocket) before the attempt is given up. It is not a setting
@@ -141,6 +152,39 @@
         private const long VolumeMetersIntervalMilliseconds = 100;
 
         private long _lastVolumeMetersTick = long.MinValue / 2;
+
+        /// <summary>
+        /// Gets or sets the largest message, in bytes, that the <see cref="ObsClient"/> accepts from OBS Studio.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// A message is read into memory completely before it is handled, so a server that sends a message that never ends (or a very large one) would make the client
+        /// use more and more memory. A message that is larger than this value makes the client close the connection with the close code <see cref="WebSocketCloseCode.MessageTooBig"/>
+        /// (1009), which <see cref="ConnectionClosed"/> reports; the requests that were waiting for a response fail, as they do when any connection ends, and
+        /// <see cref="AutoReconnect"/> connects again when it is on. The message is not handled.
+        /// </para>
+        /// <para>
+        /// The default is <see cref="DefaultMaxMessageSize"/> (128 MiB), which is more than OBS Studio sends on purpose: the largest message is the answer to
+        /// <see cref="GetSourceScreenshot"/>, a base64 text of an image of at most 4096 by 4096 pixels. Lower it when you do not ask for screenshots, to keep what a server that
+        /// you do not trust can make the client allocate small. OBS Studio itself never sends more than the default. The smallest value is 4096: a smaller one is raised to it. A change
+        /// holds at once: for the connection that is open, and for the message that is being received.
+        /// </para>
+        /// </remarks>
+        public int MaxMessageSize
+        {
+            get
+            {
+                return Volatile.Read(ref this._maxMessageSize);
+            }
+            set
+            {
+                value = Math.Max(value, MinimumMaxMessageSize);
+                if (Interlocked.Exchange(ref this._maxMessageSize, value) != value)
+                {
+                    this.OnPropertyChanged();
+                }
+            }
+        }
 
         /// <summary>
         /// Gets or sets the maximum amount of time, in milliseconds, the <see cref="ObsClient"/> to wait for an OBS Studio response after making a request.
@@ -524,6 +568,8 @@
         /// It returns <see langword="false"/>, and does not throw, when OBS Studio cannot be reached (within 2 seconds), when the handshake is not completed within 10 seconds,
         /// when the password is refused, or when <see cref="Disconnect"/> is called in the meantime. With <paramref name="autoReconnect"/> the client keeps trying (see <see cref="AutoReconnect"/>).
         /// When the client is not <see cref="ConnectionState.Disconnected"/>, nothing is done and <see langword="true"/> is returned: call <see cref="Disconnect"/> first to connect with other settings.
+        /// This includes a call that overlaps another call that is still connecting: only the first call connects, and the result of the second one says nothing about whether the first one succeeds
+        /// (wait for <see cref="ConnectionState"/> to become <see cref="ConnectionState.Connected"/>, or for the result of the first call).
         /// </remarks>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="port"/> is not between 1 and 65535.</exception>
         /// <exception cref="ArgumentException"><paramref name="hostname"/> is not a valid host name.</exception>
@@ -548,8 +594,15 @@
             }
 
             // The session is activated before its settings are written, never after: a change that a session that is being replaced still
-            // makes for itself (see ApplyIfActive) is then refused, or overwritten by the settings that follow.
-            var session = this.ActivateNewSession();
+            // makes for itself (see ApplyIfActive) is then refused, or overwritten by the settings that follow. The check that the client is
+            // disconnected, the new session and the state Connecting are one step: a call that overlaps this one finds the state Connecting,
+            // does nothing, and cannot make a second connection that nothing tracks (or write the settings of its own over these).
+            var session = this.TryActivateNewSession();
+            if (session is null)
+            {
+                return true;
+            }
+
             this.AutoReconnect = autoReconnect;
             this._uri = uri;
             this._password = password;
@@ -694,9 +747,12 @@
             this._notifications.Clear();
         }
 
-        // Makes a new session the active one, unless the client is disposed: Dispose could not end a connection that it did not know of.
-        // The settings of the connection that it is for are written after this, never before.
-        private ConnectionSession ActivateNewSession()
+        // Makes a new session the active one, and the state Connecting, when the client is disconnected: it returns null, and does nothing, when it is not (another
+        // call is connecting or has connected already). The check, the session and the state are one step, so two callers that find the client disconnected at
+        // the same moment cannot both make a session: the second would replace the first, which Disconnect could then no longer end. It throws when the client is
+        // disposed: Dispose could not end a connection that it did not know of. The settings of the connection that it is for are written after this, never before,
+        // and the notification of the state (the PropertyChanged event) is raised by the caller, outside the lock (see StartAsync).
+        private ConnectionSession? TryActivateNewSession()
         {
             lock (this._syncRoot)
             {
@@ -705,8 +761,14 @@
                     throw new ObjectDisposedException(nameof(ObsClient));
                 }
 
+                if (this._connectionState != ConnectionState.Disconnected)
+                {
+                    return null;
+                }
+
                 var session = new ConnectionSession();
                 this._session = session;
+                this._connectionState = ConnectionState.Connecting;
                 return session;
             }
         }
@@ -729,7 +791,8 @@
 
         private async Task<bool> StartAsync(ConnectionSession session, CancellationToken cancellationToken = default)
         {
-            this.ConnectionState = ConnectionState.Connecting;
+            // The state became Connecting when the session was activated (TryActivateNewSession): it is told here, outside the lock that it was set under.
+            this.RaisePropertyChangedSafely(nameof(ConnectionState));
 
             // Cancelling the token ends this attempt, the session that was made for it, and nothing else: Disconnect() ends whichever session is
             // active at the moment that the token is cancelled, which can by then be a connection that a handler started in its place. The
@@ -1460,6 +1523,10 @@
             // A UTF-8 encoded character can straddle two receive buffers (or two WebSocket frames), so the bytes
             // have to be decoded statefully rather than one chunk at a time.
             var decoder = Encoding.UTF8.GetDecoder();
+
+            // The size is counted before the bytes are decoded and appended, so a message that is too large never grows the builder beyond the chunk that went over the
+            // limit. The limit is looked at for every chunk: a change holds at once, also for the message that is being read.
+            long messageSize = 0;
             WebSocketReceiveResult received;
             do
             {
@@ -1497,6 +1564,17 @@
 
                 Interlocked.Add(ref this._totalBytesReceived, received.Count);
                 Interlocked.Add(ref this._sessionBytesReceived, received.Count);
+
+                messageSize += received.Count;
+                var maxMessageSize = this.MaxMessageSize;
+                if (messageSize > maxMessageSize)
+                {
+                    // Not a message that OBS Studio sends: nothing of it is kept, and the connection is closed with the code that says why (see CloseConnectionAsync).
+                    _logger.LogWarning("A message of OBS Studio is larger than MaxMessageSize ({MaxMessageSize} bytes); closing the connection.", maxMessageSize);
+                    session.MessageTooBig = true;
+                    return true;
+                }
+
                 var charCount = decoder.GetChars(receiveBuffer, 0, received.Count, charBuffer, 0, received.EndOfMessage);
                 responseBuilder.Append(charBuffer, 0, charCount);
 
@@ -1520,7 +1598,13 @@
 
             try
             {
-                if (session.Cancellation.IsCancellationRequested)
+                if (session.MessageTooBig)
+                {
+                    // The client ends the connection itself, because a message was larger than MaxMessageSize: the close code says so to OBS Studio and to the application.
+                    closeCode = WebSocketCloseCode.MessageTooBig;
+                    closeDescription = "A message of OBS Studio was larger than MaxMessageSize.";
+                }
+                else if (session.Cancellation.IsCancellationRequested)
                 {
                     // Closed the connection because you called Disconnect().
                     closeCode = WebSocketCloseCode.NormalClosure;
@@ -1548,7 +1632,10 @@
                     // Not the session's own token: when this runs because of Disconnect() that token is already
                     // cancelled, which would make the close handshake fail before it even starts.
                     using var closeTimeout = new CancellationTokenSource(_closeTimeout);
-                    await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, closeTimeout.Token).ConfigureAwait(false);
+                    await socket.CloseOutputAsync(
+                        session.MessageTooBig ? WebSocketCloseStatus.MessageTooBig : WebSocketCloseStatus.NormalClosure,
+                        session.MessageTooBig ? closeDescription : null,
+                        closeTimeout.Token).ConfigureAwait(false);
                 }
             }
             catch (Exception ex)
@@ -1711,12 +1798,28 @@
         {
             if (this._autoReconnect && this._connectionState == ConnectionState.Disconnected)
             {
-                this.ConnectionState = ConnectionState.Connecting;
+                // The same step as ConnectAsync takes: a call of ConnectAsync that overlaps this callback makes no second session, whichever comes first.
+                ConnectionSession? session;
+                try
+                {
+                    session = this.TryActivateNewSession();
+                }
+                catch (ObjectDisposedException)
+                {
+                    // The client was disposed of while the timer ran: there is nothing to reconnect, and nothing may leave a callback of a timer.
+                    return;
+                }
+
+                if (session is null)
+                {
+                    return;
+                }
+
                 _ = Task.Run(async () =>
                 {
                     try
                     {
-                        await this.StartAsync(this.ActivateNewSession());
+                        await this.StartAsync(session);
                     }
                     catch (Exception ex)
                     {
@@ -1760,6 +1863,9 @@
 
             /// <summary>1 once the connection has ended and everything that was waiting on it has been failed.</summary>
             public int Closed;
+
+            /// <summary>Whether the receive loop ended the connection because a message was larger than <see cref="ObsClient.MaxMessageSize"/>: the close code says so.</summary>
+            public bool MessageTooBig;
 
             /// <summary>What became of the attempt of <see cref="ObsClient.ConnectAsync"/> that made this session: it is decided once, by the token or by the end of the attempt.</summary>
             public int Attempt;

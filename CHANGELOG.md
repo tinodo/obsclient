@@ -5,6 +5,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 [Semantic Versioning](https://semver.org/).
 For history before 4.0.0, see [GitHub Releases](https://github.com/tinodo/obsclient/releases).
 
+## [4.1.0] - Unreleased
+
+What is new since 4.0.0. It is not released yet.
+
+### Added
+
+- **`ObsClient.MaxMessageSize`**, and `ObsClient.DefaultMaxMessageSize` (128 MiB): the largest message, in bytes, that the client accepts from OBS Studio. The client reads a message into
+  memory completely before it handles it, so a server that sent a message that never ended (or a very large one) made it use more and more memory. A message that is larger makes
+  the client close the connection with the close code `MessageTooBig` (1009), which `ConnectionClosed` reports; nothing of it is handled, the requests that were waiting for a response
+  fail as they do when any connection ends, and `AutoReconnect` connects again when it is on. The default is more than OBS Studio sends on purpose (the largest message is the answer to
+  `GetSourceScreenshot`, an image of at most 4096 by 4096 pixels as base64), so what worked works. Lower it when you do not ask for screenshots and connect to a server that you do not
+  control. The smallest value is 4096, and a change holds at once, also for the message that is being received.
+
+### Fixed
+
+- **Two calls of `ConnectAsync` that overlapped could make two connections.** Both found the client disconnected and made a session: the second replaced the first as the active one, and the
+  first went on to open a socket that `Disconnect()` could no longer end, with the settings of the other call. The check, the session and the state `Connecting` are one step now, so the second call
+  finds the client connecting and does nothing, as `ConnectAsync` always did for a client that is not disconnected (it returns `true`). The reconnect of `AutoReconnect` takes the same step.
+
 ## [4.0.0-rc.3] - 2026-11-09
 
 The third release candidate of 4.0.0, for trying out. It has everything that 4.0.0-rc.2 has, and what is marked *after rc.2* under 4.0.0 in the

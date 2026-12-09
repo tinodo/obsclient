@@ -72,6 +72,8 @@ catch (OperationCanceledException)
 > [!NOTE]
 > When the client is not `Disconnected`, `ConnectAsync` does nothing and returns `true`. To connect with other settings,
 > call `Disconnect()` and wait until `ConnectionState` is `Disconnected` (it is closed asynchronously) before you connect again.
+> This holds for a call that overlaps another one that is still connecting too: only the first call connects, and the result of the
+> second one says nothing about whether the first one succeeds (wait for `ConnectionState` to be `Connected`, or for the first call).
 
 ## The state of the connection
 
@@ -182,6 +184,24 @@ await client.ConnectAsync(
 ```
 
 There is no encryption between the client and OBS Studio, so connect across a network that you trust, or through a tunnel.
+
+## How large a message can be
+
+The client reads a message of OBS Studio into memory completely before it handles it, so what a server can make the client allocate has to
+be bounded. [`ObsClient.MaxMessageSize`](xref:OBSStudioClient.ObsClient.MaxMessageSize) is the largest message that it accepts, in bytes. The default
+is [`DefaultMaxMessageSize`](xref:OBSStudioClient.ObsClient.DefaultMaxMessageSize), 128 MiB: more than OBS Studio ever sends on purpose (the largest message
+is the answer to `GetSourceScreenshot`, a base64 text of an image of at most 4096 by 4096 pixels).
+
+A message that is larger makes the client close the connection with the close code `MessageTooBig` (1009), which
+[`ConnectionClosed`](xref:OBSStudioClient.ObsClient.ConnectionClosed) reports. Nothing of the message is handled, the requests that were waiting for a response fail
+as they do when any connection ends, and `AutoReconnect` connects again when it is on. Lower the limit when you do not ask for screenshots and
+connect to a server that you do not control:
+
+```csharp
+client.MaxMessageSize = 8 * 1024 * 1024;
+```
+
+The smallest value is 4096, and a change holds at once, also for the message that is being received.
 
 ## Threads
 

@@ -261,6 +261,45 @@
         }
 
         [Fact]
+        public async Task TwoCallsOfConnectAsyncThatOverlap_MakeOneConnection_AndTheSecondDoesNothing()
+        {
+            // Two callers that find the client disconnected at the same moment used to make a session each: the second replaced the first as the active one, and the
+            // first went on to open a socket that Disconnect() could no longer end, with the settings of the other. The first call is held where it was in that moment:
+            // in the notification of AutoReconnect, which it raises on its own thread after it made its session and before the client said that it was connecting.
+            await using var server = new FakeObsWebSocketServer();
+            server.Start();
+            using var client = new ObsClient();
+            using var held = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var notifications = 0;
+            client.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ObsClient.AutoReconnect) && Interlocked.Increment(ref notifications) == 1)
+                {
+                    held.Set();
+                    release.Wait(Timeout);
+                }
+            };
+
+            var first = Task.Run(() => client.ConnectAsync(hostname: "127.0.0.1", port: server.Port));
+            Assert.True(held.Wait(Timeout), "The first call did not get as far as the notification of AutoReconnect.");
+
+            // The first call has made its session: the client is connecting, and a second call does nothing (see the remarks of ConnectAsync) and does not wait.
+            var second = await client.ConnectAsync(hostname: "127.0.0.1", port: server.Port).WithTimeoutAsync(Timeout, "The second call did not return at once.");
+            Assert.True(second);
+            Assert.Equal(ConnectionState.Connecting, client.ConnectionState);
+
+            release.Set();
+            await server.HandshakeAsync().WithTimeoutAsync(Timeout);
+            Assert.True(await first.WithTimeoutAsync(Timeout, "The first call did not complete."));
+
+            Assert.Equal(ConnectionState.Connected, client.ConnectionState);
+            Assert.Equal(1, server.AcceptedConnections);
+            client.Disconnect();
+            Assert.True(await AsyncTestHelpers.WaitUntilAsync(() => client.ConnectionState == ConnectionState.Disconnected, Timeout), "The one connection was not ended by Disconnect().");
+        }
+
+        [Fact]
         public async Task AutoReconnect_PropertyChangedHandlerThatWaitsForAnotherThread_DoesNotDeadlock()
         {
             // A handler that hands work to another thread, which reads the client (as a UI handler does), deadlocked
