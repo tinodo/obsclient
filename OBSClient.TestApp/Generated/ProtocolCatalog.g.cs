@@ -19,7 +19,7 @@ namespace OBSStudioClient.TestApp.Catalog
 
         /// <summary>The requests that are not written by hand (see <c>ManualCatalog</c> for the others).</summary>
         public static IReadOnlyList<RequestDescriptor> Requests { get; } =
-        [
+        (RequestDescriptor[])[
             new(
                 "GetVersion",
                 "General",
@@ -41,7 +41,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "General",
                 "Broadcasts a CustomEvent to all WebSocket clients. Receivers are clients which are identified and subscribed.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("eventData", ParameterKind.Json, "JsonElement", true, "Data payload to emit to all receivers."),
                 ],
                 (client, args) => Invocation.Of(client.BroadcastCustomEvent(args.Element("eventData"))),
@@ -51,7 +51,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "General",
                 "Call a request registered to a vendor.\nA vendor is a unique name registered by a third-party plugin or script, which allows for custom requests and events to be added to obs-websocket. If a plugin or script implements vendor requests or events, documentation is expected to be provided with them.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("vendorName", ParameterKind.Text, "string", true, "Name of the vendor to use."),
                     new("requestType", ParameterKind.Text, "string", true, "The request type to call."),
                     new("requestData", ParameterKind.Json, "JsonElement?", false, "Object containing appropriate request data. If omitted: {}."),
@@ -72,7 +72,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "General",
                 "Triggers a hotkey using its name. See GetHotkeyList.\nNote: Hotkey functionality in obs-websocket comes as-is, and we do not guarantee support if things are broken. In 9/10 usages of hotkey requests, there exists a better, more reliable method via other requests.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("hotkeyName", ParameterKind.Text, "string", true, "Name of the hotkey to trigger."),
                     new("contextName", ParameterKind.Text, "string?", false, "Name of context of the hotkey to trigger."),
                 ],
@@ -83,7 +83,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Config",
                 "Gets the value of a \"slot\" from the selected persistent data realm.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("realm", ParameterKind.Enum, "Realm", true, "The data realm to select. OBS_WEBSOCKET_DATA_REALM_GLOBAL or OBS_WEBSOCKET_DATA_REALM_PROFILE.", EnumType: typeof(Realm)),
                     new("slotName", ParameterKind.Text, "string", true, "The name of the slot to retrieve data from."),
                 ],
@@ -95,7 +95,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Config",
                 "Sets the value of a \"slot\" from the selected persistent data realm.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("realm", ParameterKind.Enum, "Realm", true, "The data realm to select. OBS_WEBSOCKET_DATA_REALM_GLOBAL or OBS_WEBSOCKET_DATA_REALM_PROFILE.", EnumType: typeof(Realm)),
                     new("slotName", ParameterKind.Text, "string", true, "The name of the slot to retrieve data from."),
                     new("slotValue", ParameterKind.Json, "object", true, "The value to apply to the slot."),
@@ -115,7 +115,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Config",
                 "Switches to a scene collection.\nNote: This will block until the collection has finished changing.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("sceneCollectionName", ParameterKind.Text, "string", true, "Name of the scene collection to switch to."),
                 ],
                 (client, args) => Invocation.Of(client.SetCurrentSceneCollection(args.Text("sceneCollectionName"))),
@@ -125,7 +125,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Config",
                 "Creates a new scene collection, switching to it in the process.\nNote: This will block until the collection has finished changing.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("sceneCollectionName", ParameterKind.Text, "string", true, "Name for the new scene collection."),
                 ],
                 (client, args) => Invocation.Of(client.CreateSceneCollection(args.Text("sceneCollectionName"))),
@@ -143,7 +143,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Config",
                 "Switches to a profile.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("profileName", ParameterKind.Text, "string", true, "Name of the profile to switch to."),
                 ],
                 (client, args) => Invocation.Of(client.SetCurrentProfile(args.Text("profileName"))),
@@ -153,7 +153,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Config",
                 "Creates a new profile, switching to it in the process",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("profileName", ParameterKind.Text, "string", true, "Name for the new profile."),
                 ],
                 (client, args) => Invocation.Of(client.CreateProfile(args.Text("profileName"))),
@@ -163,7 +163,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Config",
                 "Removes a profile. If the current profile is chosen, it will change to a different profile first.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("profileName", ParameterKind.Text, "string", true, "Name of the profile to remove."),
                 ],
                 (client, args) => Invocation.Of(client.RemoveProfile(args.Text("profileName"))),
@@ -173,7 +173,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Config",
                 "Gets a parameter from the current profile's configuration.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("parameterCategory", ParameterKind.Text, "string", true, "Category of the parameter to get."),
                     new("parameterName", ParameterKind.Text, "string", true, "Name of the parameter to get."),
                 ],
@@ -184,7 +184,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Config",
                 "Sets the value of a parameter in the current profile's configuration.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("parameterCategory", ParameterKind.Text, "string", true, "Category of the parameter to set."),
                     new("parameterName", ParameterKind.Text, "string", true, "Name of the parameter to set."),
                     new("parameterValue", ParameterKind.Text, "string?", false, "Value of the parameter to set. Use null to delete.", SendsNullWhenOmitted: true),
@@ -204,7 +204,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Config",
                 "Sets the current video settings.\nNote: Fields must be specified in pairs. For example, you cannot set only baseWidth without needing to specify baseHeight.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("fpsNumerator", ParameterKind.Number, "float?", false, "Numerator of the fractional FPS value. Restrictions: >= 1. If omitted: Not changed."),
                     new("fpsDenominator", ParameterKind.Number, "float?", false, "Denominator of the fractional FPS value. Restrictions: >= 1. If omitted: Not changed."),
                     new("baseWidth", ParameterKind.Integer, "int?", false, "Width of the base (canvas) resolution in pixels. Restrictions: >= 1, <= 4096. If omitted: Not changed."),
@@ -227,7 +227,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Config",
                 "Sets the current stream service settings (stream destination).\nNote: Simple RTMP settings can be set with type rtmp_custom and the settings fields server and key.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("streamServiceType", ParameterKind.Text, "string", true, "Type of stream service to apply. Example: rtmp_common or rtmp_custom."),
                     new("streamServiceSettings", ParameterKind.Json, "object", true, "Settings to apply to the service."),
                 ],
@@ -247,7 +247,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Config",
                 "Sets the current directory that the record output writes files to.",
                 "5.3.0",
-                [
+                (ParameterDescriptor[])[
                     new("recordDirectory", ParameterKind.Text, "string", true, "Output directory."),
                 ],
                 (client, args) => Invocation.Of(client.SetRecordDirectory(args.Text("recordDirectory"))),
@@ -257,7 +257,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Sources",
                 "Gets the active and show state of a source.\n**Compatible with inputs and scenes.**",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("source", ParameterKind.Source, "SourceRef", true, "The source to get the active state of, by name or by UUID."),
                     new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the source is in, if the source is given by name."),
                 ],
@@ -268,7 +268,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Sources",
                 "Gets a Base64-encoded screenshot of a source.\nThe imageWidth and imageHeight parameters are treated as \"scale to inner\", meaning the smallest ratio will be used and the aspect ratio of the original resolution is kept. If imageWidth and imageHeight are not specified, the compressed image will use the full resolution of the source.\n**Compatible with inputs and scenes.**",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("source", ParameterKind.Source, "SourceRef", true, "The source to take a screenshot of, by name or by UUID."),
                     new("imageFormat", ParameterKind.Text, "string", true, "Image compression format to use. Use GetVersion to get compatible image formats."),
                     new("imageWidth", ParameterKind.Integer, "int?", false, "Width to scale the screenshot to. Restrictions: >= 8, <= 4096. If omitted: Source value is used."),
@@ -284,7 +284,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Sources",
                 "Saves a screenshot of a source to the filesystem.\nThe imageWidth and imageHeight parameters are treated as \"scale to inner\", meaning the smallest ratio will be used and the aspect ratio of the original resolution is kept. If imageWidth and imageHeight are not specified, the compressed image will use the full resolution of the source.\n**Compatible with inputs and scenes.**",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("source", ParameterKind.Source, "SourceRef", true, "The source to take a screenshot of, by name or by UUID."),
                     new("imageFormat", ParameterKind.Text, "string", true, "Image compression format to use. Use GetVersion to get compatible image formats."),
                     new("imageFilePath", ParameterKind.Text, "string", true, "Path to save the screenshot file to. Eg. C:\\Users\\user\\Desktop\\screenshot.png."),
@@ -300,7 +300,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scenes",
                 "Gets an array of scenes in OBS.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the scenes are in."),
                 ],
                 (client, args) => Invocation.Of(client.GetSceneList(args.OptionalUuid("canvasUuid"))),
@@ -327,7 +327,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scenes",
                 "Sets the current program scene.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene, by name or by UUID."),
                 ],
                 (client, args) => Invocation.Of(client.SetCurrentProgramScene(args.Scene("scene"))),
@@ -345,7 +345,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scenes",
                 "Sets the current preview scene.\nOnly available when studio mode is enabled.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene, by name or by UUID."),
                 ],
                 (client, args) => Invocation.Of(client.SetCurrentPreviewScene(args.Scene("scene"))),
@@ -355,7 +355,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scenes",
                 "Creates a new scene in OBS.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("sceneName", ParameterKind.Text, "string", true, "Name for the new scene."),
                     new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas to create the new scene in. Leave default to assume main canvas."),
                 ],
@@ -367,7 +367,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scenes",
                 "Removes a scene from OBS.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene to remove, by name or by UUID."),
                     new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the scene is in, if the scene is given by name."),
                 ],
@@ -378,7 +378,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scenes",
                 "Sets the name of a scene (rename).",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene to be renamed, by name or by UUID."),
                     new("newSceneName", ParameterKind.Text, "string", true, "New name for the scene."),
                     new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the scene is in, if the scene is given by name."),
@@ -390,7 +390,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scenes",
                 "Gets the scene transition overridden for a scene.\nNote: A transition UUID response field is not currently able to be implemented as of 2024-1-18.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene, by name or by UUID."),
                     new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the scene is in, if the scene is given by name."),
                 ],
@@ -401,7 +401,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scenes",
                 "Sets the scene transition overridden for a scene.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene, by name or by UUID."),
                     new("transitionName", ParameterKind.Text, "string?", false, "Name of the scene transition to use as override. Specify null to remove.", SendsNullWhenOmitted: true),
                     new("transitionDuration", ParameterKind.Integer, "int?", false, "Duration to use for any overridden transition. Specify null to remove. Restrictions: >= 50, <= 20000.", SendsNullWhenOmitted: true),
@@ -414,7 +414,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Gets an array of all inputs in OBS.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("inputKind", ParameterKind.Text, "string?", false, "Restrict the array to only inputs of the specified kind. If omitted: All kinds included."),
                 ],
                 (client, args) => Invocation.Of(client.GetInputList(args.OptionalText("inputKind"))),
@@ -425,7 +425,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Gets an array of all available input kinds in OBS.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("unversioned", ParameterKind.Boolean, "bool?", false, "True == Return all kinds as unversioned, False == Return with version suffixes (if available) If omitted: false."),
                 ],
                 (client, args) => Invocation.Of(client.GetInputKindList(args.OptionalBool("unversioned"))),
@@ -444,7 +444,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Creates a new input, adding it as a scene item to the specified scene.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene to add the input to as a scene item, by name or by UUID."),
                     new("inputName", ParameterKind.Text, "string", true, "Name of the new input to created."),
                     new("inputKind", ParameterKind.Text, "string", true, "The kind of input to be created."),
@@ -459,7 +459,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Removes an existing input.\nNote: Will immediately remove all associated scene items.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input to remove, by name or by UUID."),
                 ],
                 (client, args) => Invocation.Of(client.RemoveInput(args.Input("input"))),
@@ -469,7 +469,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Sets the name of an input (rename).",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input, by name or by UUID."),
                     new("newInputName", ParameterKind.Text, "string", true, "New name for the input."),
                 ],
@@ -480,7 +480,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Gets the default settings for an input kind.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("inputKind", ParameterKind.Text, "string", true, "Input kind to get the default settings for."),
                 ],
                 (client, args) => Invocation.Of(client.GetInputDefaultSettings(args.Text("inputKind"))),
@@ -491,7 +491,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Gets the settings of an input.\nNote: Does not include defaults. To create the entire settings object, overlay inputSettings over the defaultInputSettings provided by GetInputDefaultSettings.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input to get the settings of, by name or by UUID."),
                 ],
                 (client, args) => Invocation.Of(client.GetInputSettings(args.Input("input"))),
@@ -501,7 +501,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Sets the settings of an input.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input to set the settings of, by name or by UUID."),
                     new("inputSettings", ParameterKind.JsonObject, "Dictionary<string, object>", true, "Object of settings to apply."),
                     new("overlay", ParameterKind.Boolean, "bool?", false, "True == apply the settings on top of existing ones, False == reset the input to its defaults, then apply settings. If omitted: true."),
@@ -513,7 +513,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Gets the audio mute state of an input.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input to get the mute state of, by name or by UUID."),
                 ],
                 (client, args) => Invocation.Of(client.GetInputMute(args.Input("input"))),
@@ -524,7 +524,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Sets the audio mute state of an input.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input to set the mute state of, by name or by UUID."),
                     new("inputMuted", ParameterKind.Boolean, "bool", true, "Whether to mute the input or not."),
                 ],
@@ -535,7 +535,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Toggles the audio mute state of an input.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input to toggle the mute state of, by name or by UUID."),
                 ],
                 (client, args) => Invocation.Of(client.ToggleInputMute(args.Input("input"))),
@@ -546,7 +546,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Gets the current volume setting of an input.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input to get the volume of, by name or by UUID."),
                 ],
                 (client, args) => Invocation.Of(client.GetInputVolume(args.Input("input"))),
@@ -556,7 +556,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Sets the volume setting of an input.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input to set the volume of, by name or by UUID."),
                     new("inputVolumeMul", ParameterKind.Number, "float?", false, "Volume setting in mul. Restrictions: >= 0, <= 20. If omitted: inputVolumeDb should be specified."),
                     new("inputVolumeDb", ParameterKind.Number, "float?", false, "Volume setting in dB. Restrictions: >= -100, <= 26. If omitted: inputVolumeMul should be specified."),
@@ -568,7 +568,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Gets the audio balance of an input.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input to get the audio balance of, by name or by UUID."),
                 ],
                 (client, args) => Invocation.Of(client.GetInputAudioBalance(args.Input("input"))),
@@ -579,7 +579,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Sets the audio balance of an input.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input to set the audio balance of, by name or by UUID."),
                     new("inputAudioBalance", ParameterKind.Number, "float", true, "New audio balance value. Restrictions: >= 0.0, <= 1.0."),
                 ],
@@ -590,7 +590,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Gets the audio sync offset of an input.\nNote: The audio sync offset can be negative too!",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input to get the audio sync offset of, by name or by UUID."),
                 ],
                 (client, args) => Invocation.Of(client.GetInputAudioSyncOffset(args.Input("input"))),
@@ -601,7 +601,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Sets the audio sync offset of an input.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input to set the audio sync offset of, by name or by UUID."),
                     new("inputAudioSyncOffset", ParameterKind.Integer, "int", true, "New audio sync offset in milliseconds. Restrictions: >= -950, <= 20000."),
                 ],
@@ -612,7 +612,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Gets the audio monitor type of an input.\nThe available audio monitor types are:\n- OBS_MONITORING_TYPE_NONE - OBS_MONITORING_TYPE_MONITOR_ONLY - OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input to get the audio monitor type of, by name or by UUID."),
                 ],
                 (client, args) => Invocation.Of(client.GetInputAudioMonitorType(args.Input("input"))),
@@ -623,7 +623,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Sets the audio monitor type of an input.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input to set the audio monitor type of, by name or by UUID."),
                     new("monitorType", ParameterKind.Enum, "MonitorType", true, "Audio monitor type.", EnumType: typeof(MonitorType)),
                 ],
@@ -634,7 +634,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Gets the enable state of all audio tracks of an input.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input, by name or by UUID."),
                 ],
                 (client, args) => Invocation.Of(client.GetInputAudioTracks(args.Input("input"))),
@@ -645,7 +645,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Sets the enable state of audio tracks of an input.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input, by name or by UUID."),
                     new("inputAudioTracks", ParameterKind.JsonObject, "AudioTracks", true, "Track settings to apply.", Example: "{\"1\": true, \"2\": true, \"3\": false, \"4\": false, \"5\": false, \"6\": false}"),
                 ],
@@ -656,7 +656,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Gets the deinterlace mode of an input.\nDeinterlace Modes:\n- OBS_DEINTERLACE_MODE_DISABLE - OBS_DEINTERLACE_MODE_DISCARD - OBS_DEINTERLACE_MODE_RETRO - OBS_DEINTERLACE_MODE_BLEND - OBS_DEINTERLACE_MODE_BLEND_2X - OBS_DEINTERLACE_MODE_LINEAR - OBS_DEINTERLACE_MODE_LINEAR_2X - OBS_DEINTERLACE_MODE_YADIF - OBS_DEINTERLACE_MODE_YADIF_2X\nNote: Deinterlacing functionality is restricted to async inputs only.",
                 "5.6.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input, by name or by UUID."),
                 ],
                 (client, args) => Invocation.Of(client.GetInputDeinterlaceMode(args.Input("input"))),
@@ -667,7 +667,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Sets the deinterlace mode of an input.\nNote: Deinterlacing functionality is restricted to async inputs only.",
                 "5.6.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input, by name or by UUID."),
                     new("inputDeinterlaceMode", ParameterKind.Enum, "DeinterlaceMode", true, "Deinterlace mode for the input.", EnumType: typeof(DeinterlaceMode)),
                 ],
@@ -678,7 +678,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Gets the deinterlace field order of an input.\nDeinterlace Field Orders:\n- OBS_DEINTERLACE_FIELD_ORDER_TOP - OBS_DEINTERLACE_FIELD_ORDER_BOTTOM\nNote: Deinterlacing functionality is restricted to async inputs only.",
                 "5.6.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input, by name or by UUID."),
                 ],
                 (client, args) => Invocation.Of(client.GetInputDeinterlaceFieldOrder(args.Input("input"))),
@@ -689,7 +689,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Sets the deinterlace field order of an input.\nNote: Deinterlacing functionality is restricted to async inputs only.",
                 "5.6.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input, by name or by UUID."),
                     new("inputDeinterlaceFieldOrder", ParameterKind.Text, "string", true, "Deinterlace field order for the input."),
                 ],
@@ -700,7 +700,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Gets the items of a list property from an input's properties.\nNote: Use this in cases where an input provides a dynamic, selectable list of items. For example, display capture, where it provides a list of available displays.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input, by name or by UUID."),
                     new("propertyName", ParameterKind.Text, "string", true, "Name of the list property to get the items of."),
                 ],
@@ -712,7 +712,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Inputs",
                 "Presses a button in the properties of an input.\nSome known propertyName values are:\n- refreshnocache - Browser source reload button\nNote: Use this in cases where there is a button in the properties of an input that cannot be accessed in any other way. For example, browser sources, where there is a refresh button.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input, by name or by UUID."),
                     new("propertyName", ParameterKind.Text, "string", true, "Name of the button property to press."),
                 ],
@@ -748,7 +748,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Transitions",
                 "Sets the current scene transition.\nSmall note: While the namespace of scene transitions is generally unique, that uniqueness is not a guarantee as it is with other resources like inputs.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("transitionName", ParameterKind.Text, "string", true, "Name of the transition to make active."),
                 ],
                 (client, args) => Invocation.Of(client.SetCurrentSceneTransition(args.Text("transitionName"))),
@@ -758,7 +758,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Transitions",
                 "Sets the duration of the current scene transition, if it is not fixed.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("transitionDuration", ParameterKind.Number, "float", true, "Duration in milliseconds. Restrictions: >= 50, <= 20000."),
                 ],
                 (client, args) => Invocation.Of(client.SetCurrentSceneTransitionDuration(args.Float("transitionDuration"))),
@@ -768,7 +768,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Transitions",
                 "Sets the settings of the current scene transition.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("transitionSettings", ParameterKind.JsonObject, "Dictionary<string, object>", true, "Settings object to apply to the transition. Can be {}."),
                     new("overlay", ParameterKind.Boolean, "bool?", false, "Whether to overlay over the current settings or replace them. If omitted: true."),
                 ],
@@ -796,7 +796,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Transitions",
                 "Sets the position of the TBar.\n**Very important note**: This will be deprecated and replaced in a future version of obs-websocket.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("position", ParameterKind.Number, "float", true, "New position. Restrictions: >= 0.0, <= 1.0."),
                     new("release", ParameterKind.Boolean, "bool?", false, "Whether to release the TBar. Only set false if you know that you will be sending another position update. If omitted: true."),
                 ],
@@ -816,7 +816,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Filters",
                 "Gets an array of all of a source's filters.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("source", ParameterKind.Source, "SourceRef", true, "The source, by name or by UUID."),
                     new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the source is in, if the source is given by name."),
                 ],
@@ -828,7 +828,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Filters",
                 "Gets the default settings for a filter kind.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("filterKind", ParameterKind.Text, "string", true, "Filter kind to get the default settings for."),
                 ],
                 (client, args) => Invocation.Of(client.GetSourceFilterDefaultSettings(args.Text("filterKind"))),
@@ -839,7 +839,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Filters",
                 "Creates a new filter, adding it to the specified source.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("source", ParameterKind.Source, "SourceRef", true, "The source to add the filter to, by name or by UUID."),
                     new("filterName", ParameterKind.Text, "string", true, "Name of the new filter to be created."),
                     new("filterKind", ParameterKind.Text, "string", true, "The kind of filter to be created."),
@@ -853,7 +853,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Filters",
                 "Removes a filter from a source.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("source", ParameterKind.Source, "SourceRef", true, "The source the filter is on, by name or by UUID."),
                     new("filterName", ParameterKind.Text, "string", true, "Name of the filter to remove."),
                     new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the source is in, if the source is given by name."),
@@ -865,7 +865,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Filters",
                 "Sets the name of a source filter (rename).",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("source", ParameterKind.Source, "SourceRef", true, "The source the filter is on, by name or by UUID."),
                     new("filterName", ParameterKind.Text, "string", true, "Current name of the filter."),
                     new("newFilterName", ParameterKind.Text, "string", true, "New name for the filter."),
@@ -878,7 +878,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Filters",
                 "Gets the info for a specific source filter.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("source", ParameterKind.Source, "SourceRef", true, "The source, by name or by UUID."),
                     new("filterName", ParameterKind.Text, "string", true, "Name of the filter."),
                     new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the source is in, if the source is given by name."),
@@ -890,7 +890,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Filters",
                 "Sets the index position of a filter on a source.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("source", ParameterKind.Source, "SourceRef", true, "The source the filter is on, by name or by UUID."),
                     new("filterName", ParameterKind.Text, "string", true, "Name of the filter."),
                     new("filterIndex", ParameterKind.Integer, "int", true, "New index position of the filter. Restrictions: >= 0."),
@@ -903,7 +903,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Filters",
                 "Sets the settings of a source filter.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("source", ParameterKind.Source, "SourceRef", true, "The source the filter is on, by name or by UUID."),
                     new("filterName", ParameterKind.Text, "string", true, "Name of the filter to set the settings of."),
                     new("filterSettings", ParameterKind.JsonObject, "Dictionary<string, object>", true, "Object of settings to apply."),
@@ -917,7 +917,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Filters",
                 "Sets the enable state of a source filter.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("source", ParameterKind.Source, "SourceRef", true, "The source the filter is on, by name or by UUID."),
                     new("filterName", ParameterKind.Text, "string", true, "Name of the filter."),
                     new("filterEnabled", ParameterKind.Boolean, "bool", true, "New enable state of the filter."),
@@ -930,7 +930,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scene Items",
                 "Gets a list of all scene items in a scene.\nScenes only",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene to get the items of, by name or by UUID."),
                     new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the scene is in, if the scene is given by name."),
                 ],
@@ -942,7 +942,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scene Items",
                 "Basically GetSceneItemList, but for groups.\nUsing groups at all in OBS is discouraged, as they are very broken under the hood. Please use nested scenes instead.\nGroups only",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The group to get the items of, by name or by UUID."),
                     new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the group is in, if the scene is given by name."),
                 ],
@@ -954,7 +954,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scene Items",
                 "Searches a scene for a source, and returns its id.\nScenes and Groups",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene or group to search in, by name or by UUID."),
                     new("sourceName", ParameterKind.Text, "string", true, "Name of the source to find."),
                     new("searchOffset", ParameterKind.Integer, "int?", false, "Number of matches to skip during search. >= 0 means first forward. -1 means last (top) item. Restrictions: >= -1. If omitted: 0."),
@@ -968,7 +968,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scene Items",
                 "Gets the source associated with a scene item.",
                 "5.4.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene the item is in, by name or by UUID."),
                     new("sceneItemId", ParameterKind.Integer, "int", true, "Numeric ID of the scene item. Restrictions: >= 0."),
                     new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the scene is in, if the scene is given by name."),
@@ -980,7 +980,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scene Items",
                 "Creates a new scene item using a source.\nScenes only",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene to create the new item in, by name or by UUID."),
                     new("source", ParameterKind.Source, "SourceRef", true, "The source to add to the scene, by name or by UUID."),
                     new("sceneItemEnabled", ParameterKind.Boolean, "bool?", false, "Enable state to apply to the scene item on creation. If omitted: True."),
@@ -994,7 +994,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scene Items",
                 "Removes a scene item from a scene.\nScenes only",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene the item is in, by name or by UUID."),
                     new("sceneItemId", ParameterKind.Integer, "int", true, "Numeric ID of the scene item. Restrictions: >= 0."),
                     new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the scene is in, if the scene is given by name."),
@@ -1006,7 +1006,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scene Items",
                 "Duplicates a scene item, copying all transform and crop info.\nScenes only",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene the item is in, by name or by UUID."),
                     new("sceneItemId", ParameterKind.Integer, "int", true, "Numeric ID of the scene item. Restrictions: >= 0."),
                     new("destinationScene", ParameterKind.Scene, "SceneRef?", false, "The scene to create the duplicated item in, by name or by UUID. If omitted: From scene is assumed."),
@@ -1020,7 +1020,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scene Items",
                 "Gets the transform and crop info of a scene item.\nScenes and Groups",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene the item is in, by name or by UUID."),
                     new("sceneItemId", ParameterKind.Integer, "int", true, "Numeric ID of the scene item. Restrictions: >= 0."),
                     new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the scene is in, if the scene is given by name."),
@@ -1033,7 +1033,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scene Items",
                 "Sets the transform and crop info of a scene item.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene the item is in, by name or by UUID."),
                     new("sceneItemId", ParameterKind.Integer, "int", true, "Numeric ID of the scene item. Restrictions: >= 0."),
                     new("sceneItemTransform", ParameterKind.JsonObject, "SceneItemTransformUpdate", true, "Object containing scene item transform info to update.", Example: "{\"positionX\": 0, \"positionY\": 0}"),
@@ -1046,7 +1046,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scene Items",
                 "Gets the enable state of a scene item.\nScenes and Groups",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene the item is in, by name or by UUID."),
                     new("sceneItemId", ParameterKind.Integer, "int", true, "Numeric ID of the scene item. Restrictions: >= 0."),
                     new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the scene is in, if the scene is given by name."),
@@ -1059,7 +1059,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scene Items",
                 "Sets the enable state of a scene item.\nScenes and Groups",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene the item is in, by name or by UUID."),
                     new("sceneItemId", ParameterKind.Integer, "int", true, "Numeric ID of the scene item. Restrictions: >= 0."),
                     new("sceneItemEnabled", ParameterKind.Boolean, "bool", true, "New enable state of the scene item."),
@@ -1072,7 +1072,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scene Items",
                 "Gets the lock state of a scene item.\nScenes and Groups",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene the item is in, by name or by UUID."),
                     new("sceneItemId", ParameterKind.Integer, "int", true, "Numeric ID of the scene item. Restrictions: >= 0."),
                     new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the scene is in, if the scene is given by name."),
@@ -1085,7 +1085,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scene Items",
                 "Sets the lock state of a scene item.\nScenes and Group",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene the item is in, by name or by UUID."),
                     new("sceneItemId", ParameterKind.Integer, "int", true, "Numeric ID of the scene item. Restrictions: >= 0."),
                     new("sceneItemLocked", ParameterKind.Boolean, "bool", true, "New lock state of the scene item."),
@@ -1098,7 +1098,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scene Items",
                 "Gets the index position of a scene item in a scene.\nAn index of 0 is at the bottom of the source list in the UI.\nScenes and Groups",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene the item is in, by name or by UUID."),
                     new("sceneItemId", ParameterKind.Integer, "int", true, "Numeric ID of the scene item. Restrictions: >= 0."),
                     new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the scene is in, if the scene is given by name."),
@@ -1111,7 +1111,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scene Items",
                 "Sets the index position of a scene item in a scene.\nScenes and Groups",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene the item is in, by name or by UUID."),
                     new("sceneItemId", ParameterKind.Integer, "int", true, "Numeric ID of the scene item. Restrictions: >= 0."),
                     new("sceneItemIndex", ParameterKind.Integer, "int", true, "New index position of the scene item. Restrictions: >= 0."),
@@ -1124,7 +1124,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scene Items",
                 "Gets the blend mode of a scene item.\nBlend modes:\n- OBS_BLEND_NORMAL - OBS_BLEND_ADDITIVE - OBS_BLEND_SUBTRACT - OBS_BLEND_SCREEN - OBS_BLEND_MULTIPLY - OBS_BLEND_LIGHTEN - OBS_BLEND_DARKEN\nScenes and Groups",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene the item is in, by name or by UUID."),
                     new("sceneItemId", ParameterKind.Integer, "int", true, "Numeric ID of the scene item. Restrictions: >= 0."),
                     new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the scene is in, if the scene is given by name."),
@@ -1137,7 +1137,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Scene Items",
                 "Sets the blend mode of a scene item.\nScenes and Groups",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("scene", ParameterKind.Scene, "SceneRef", true, "The scene the item is in, by name or by UUID."),
                     new("sceneItemId", ParameterKind.Integer, "int", true, "Numeric ID of the scene item. Restrictions: >= 0."),
                     new("sceneItemBlendMode", ParameterKind.Enum, "BlendMode", true, "New blend mode.", EnumType: typeof(BlendMode)),
@@ -1244,7 +1244,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Outputs",
                 "Gets the status of an output.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("outputName", ParameterKind.Text, "string", true, "Output name."),
                 ],
                 (client, args) => Invocation.Of(client.GetOutputStatus(args.Text("outputName"))),
@@ -1254,7 +1254,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Outputs",
                 "Toggles the status of an output.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("outputName", ParameterKind.Text, "string", true, "Output name."),
                 ],
                 (client, args) => Invocation.Of(client.ToggleOutput(args.Text("outputName"))),
@@ -1265,7 +1265,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Outputs",
                 "Starts an output.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("outputName", ParameterKind.Text, "string", true, "Output name."),
                 ],
                 (client, args) => Invocation.Of(client.StartOutput(args.Text("outputName"))),
@@ -1275,7 +1275,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Outputs",
                 "Stops an output.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("outputName", ParameterKind.Text, "string", true, "Output name."),
                 ],
                 (client, args) => Invocation.Of(client.StopOutput(args.Text("outputName"))),
@@ -1285,7 +1285,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Outputs",
                 "Gets the settings of an output.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("outputName", ParameterKind.Text, "string", true, "Output name."),
                 ],
                 (client, args) => Invocation.Of(client.GetOutputSettings(args.Text("outputName"))),
@@ -1296,7 +1296,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Outputs",
                 "Sets the settings of an output.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("outputName", ParameterKind.Text, "string", true, "Output name."),
                     new("outputSettings", ParameterKind.JsonObject, "Dictionary<string, object>", true, "Output settings."),
                 ],
@@ -1340,7 +1340,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Stream",
                 "Sends CEA-608 caption text over the stream output.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("captionText", ParameterKind.Text, "string", true, "Caption text."),
                 ],
                 (client, args) => Invocation.Of(client.SendStreamCaption(args.Text("captionText"))),
@@ -1417,7 +1417,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Record",
                 "Adds a new chapter marker to the file currently being recorded.\nNote: As of OBS 30.2.0, the only file format supporting this feature is Hybrid MP4.",
                 "5.5.0",
-                [
+                (ParameterDescriptor[])[
                     new("chapterName", ParameterKind.Text, "string?", false, "Name of the new chapter."),
                 ],
                 (client, args) => Invocation.Of(client.CreateRecordChapter(args.OptionalText("chapterName"))),
@@ -1427,7 +1427,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Media Inputs",
                 "Gets the status of a media input.\nMedia States:\n- OBS_MEDIA_STATE_NONE - OBS_MEDIA_STATE_PLAYING - OBS_MEDIA_STATE_OPENING - OBS_MEDIA_STATE_BUFFERING - OBS_MEDIA_STATE_PAUSED - OBS_MEDIA_STATE_STOPPED - OBS_MEDIA_STATE_ENDED - OBS_MEDIA_STATE_ERROR",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The media input, by name or by UUID."),
                 ],
                 (client, args) => Invocation.Of(client.GetMediaInputStatus(args.Input("input"))),
@@ -1437,7 +1437,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Media Inputs",
                 "Sets the cursor position of a media input.\nThis request does not perform bounds checking of the cursor position.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The media input, by name or by UUID."),
                     new("mediaCursor", ParameterKind.Integer, "int", true, "New cursor position to set. Restrictions: >= 0."),
                 ],
@@ -1448,7 +1448,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Media Inputs",
                 "Offsets the current cursor position of a media input by the specified value.\nThis request does not perform bounds checking of the cursor position.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The media input, by name or by UUID."),
                     new("mediaCursorOffset", ParameterKind.Integer, "int", true, "Value to offset the current cursor position by."),
                 ],
@@ -1459,7 +1459,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Media Inputs",
                 "Triggers an action on a media input.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The media input, by name or by UUID."),
                     new("mediaAction", ParameterKind.Enum, "ObsMediaInputAction", true, "Identifier of the ObsMediaInputAction enum.", EnumType: typeof(ObsMediaInputAction)),
                 ],
@@ -1479,7 +1479,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Ui",
                 "Enables or disables studio mode",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("studioModeEnabled", ParameterKind.Boolean, "bool", true, "True == Enabled, False == Disabled."),
                 ],
                 (client, args) => Invocation.Of(client.SetStudioModeEnabled(args.Bool("studioModeEnabled"))),
@@ -1489,7 +1489,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Ui",
                 "Opens the properties dialog of an input.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input to open the dialog of, by name or by UUID."),
                 ],
                 (client, args) => Invocation.Of(client.OpenInputPropertiesDialog(args.Input("input"))),
@@ -1499,7 +1499,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Ui",
                 "Opens the filters dialog of an input.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input to open the dialog of, by name or by UUID."),
                 ],
                 (client, args) => Invocation.Of(client.OpenInputFiltersDialog(args.Input("input"))),
@@ -1509,7 +1509,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Ui",
                 "Opens the interact dialog of an input.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("input", ParameterKind.Input, "InputRef", true, "The input to open the dialog of, by name or by UUID."),
                 ],
                 (client, args) => Invocation.Of(client.OpenInputInteractDialog(args.Input("input"))),
@@ -1528,7 +1528,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Ui",
                 "Opens a projector for a specific output video mix.\nMix types:\n- OBS_WEBSOCKET_VIDEO_MIX_TYPE_PREVIEW - OBS_WEBSOCKET_VIDEO_MIX_TYPE_PROGRAM - OBS_WEBSOCKET_VIDEO_MIX_TYPE_MULTIVIEW\nNote: This request serves to provide feature parity with 4.x. It is very likely to be changed/deprecated in a future release.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("videoMixType", ParameterKind.Enum, "MixType", true, "Type of mix to open.", EnumType: typeof(MixType)),
                     new("monitorIndex", ParameterKind.Integer, "int?", false, "Monitor index, use GetMonitorList to obtain index. If omitted: -1: Opens projector in windowed mode."),
                     new("projectorGeometry", ParameterKind.Text, "string?", false, "Size/Position data for a windowed projector, in Qt Base64 encoded format. Mutually exclusive with monitorIndex."),
@@ -1540,7 +1540,7 @@ namespace OBSStudioClient.TestApp.Catalog
                 "Ui",
                 "Opens a projector for a source.\nNote: This request serves to provide feature parity with 4.x. It is very likely to be changed/deprecated in a future release.",
                 "5.0.0",
-                [
+                (ParameterDescriptor[])[
                     new("source", ParameterKind.Source, "SourceRef", true, "The source to open a projector for, by name or by UUID."),
                     new("monitorIndex", ParameterKind.Integer, "int?", false, "Monitor index, use GetMonitorList to obtain index. If omitted: -1: Opens projector in windowed mode."),
                     new("projectorGeometry", ParameterKind.Text, "string?", false, "Size/Position data for a windowed projector, in Qt Base64 encoded format. Mutually exclusive with monitorIndex."),
@@ -1561,7 +1561,7 @@ namespace OBSStudioClient.TestApp.Catalog
 
         /// <summary>The events of the client.</summary>
         public static IReadOnlyList<EventDescriptor> Events { get; } =
-        [
+        (EventDescriptor[])[
             new(
                 "ExitStarted", "General", "OBS has begun the shutdown process.", "5.0.0", EventSubscriptions.General,
                 (client, sink) => client.ExitStarted += (_, _) => sink("ExitStarted", null)),

@@ -669,8 +669,10 @@ def emit_catalog(model: Model) -> str:
     source.add(2, f'public const string ProtocolVersion = "{model.version}";')
     source.add()
     source.add(2, "/// <summary>The requests that are not written by hand (see <c>ManualCatalog</c> for the others).</summary>")
+    # The lists are cast to the array that they are: a collection expression that targets IReadOnlyList<T> has no type of its own, which the Windows App SDK (CsWinRT) warns
+    # about for every one of them (CsWinRT1032: not supported for trimming and AOT). The properties keep their types; the empty list needs no cast.
     source.add(2, "public static IReadOnlyList<RequestDescriptor> Requests { get; } =")
-    source.add(2, "[")
+    source.add(2, "(RequestDescriptor[])[")
     for request in by_category(model.generated_requests()):
         params = model.request_params(request)
         arguments = ", ".join(catalog_parameter(model, request, p)[1] for p in params)
@@ -680,7 +682,7 @@ def emit_catalog(model: Model) -> str:
         source.add(4, f"{literal(chr(10).join(plain(text) for text in paragraphs(request.description)))},")
         source.add(4, f"{literal(request.since)},")
         if params:
-            source.add(4, "[")
+            source.add(4, "(ParameterDescriptor[])[")
             for p in params:
                 kind, _, extra = catalog_parameter(model, request, p)
                 required = "false" if p.has_default or p.always_sent else "true"
@@ -701,7 +703,7 @@ def emit_catalog(model: Model) -> str:
     source.add()
     source.add(2, "/// <summary>The events of the client.</summary>")
     source.add(2, "public static IReadOnlyList<EventDescriptor> Events { get; } =")
-    source.add(2, "[")
+    source.add(2, "(EventDescriptor[])[")
     for event in by_category(model.events):
         dto = model.event_dto(event.name)
         handler = "(_, e)" if dto else "(_, _)"
