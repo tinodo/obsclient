@@ -14,9 +14,10 @@ What is new since 4.0.0. It is not released yet.
 - **`ObsClient.MaxMessageSize`**, and `ObsClient.DefaultMaxMessageSize` (128 MiB): the largest message, in bytes, that the client accepts from OBS Studio. The client reads a message into
   memory completely before it handles it, so a server that sent a message that never ended (or a very large one) made it use more and more memory. A message that is larger makes
   the client close the connection with the close code `MessageTooBig` (1009), which `ConnectionClosed` reports; nothing of it is handled, the requests that were waiting for a response
-  fail as they do when any connection ends, and `AutoReconnect` connects again when it is on. The default is more than OBS Studio sends on purpose (the largest message is the answer to
-  `GetSourceScreenshot`, an image of at most 4096 by 4096 pixels as base64), so what worked works. Lower it when you do not ask for screenshots and connect to a server that you do not
-  control. The smallest value is 4096, and a change holds at once, also for the message that is being received.
+  fail as they do when any connection ends, and `AutoReconnect` connects again when it is on. The default is more than OBS Studio sends in nearly every case, but not in all of them:
+    `GetSourceScreenshot` without an image width and height gives the image at the full resolution of the source, and OBS Studio answers a batch of requests with one message that holds
+    all of its results. **Raise `MaxMessageSize` before you ask for an answer that can be larger than 128 MiB**, or that answer ends the connection. Lower it when you do not ask for such
+    answers and connect to a server that you do not control. The smallest value is 4096, and a change holds at once, also for the message that is being received.
 
 ### Fixed
 

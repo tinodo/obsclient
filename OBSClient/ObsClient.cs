@@ -44,8 +44,8 @@
         private readonly int _receiveBufferSize = 4096;
 
         /// <summary>
-        /// The default of <see cref="MaxMessageSize"/>, in bytes: 128 MiB. The largest message that OBS Studio sends on purpose is the answer to
-        /// <c>GetSourceScreenshot</c>, which is a base64 text of an image of at most 4096 by 4096 pixels (about 90 MB for an uncompressed one).
+        /// The default of <see cref="MaxMessageSize"/>, in bytes: 128 MiB. That is more than OBS Studio sends in nearly every case, but not in all of them: see the remarks of
+        /// <see cref="MaxMessageSize"/> for the answers that can be larger.
         /// </summary>
         public const int DefaultMaxMessageSize = 128 * 1024 * 1024;
 
@@ -164,10 +164,15 @@
         /// <see cref="AutoReconnect"/> connects again when it is on. The message is not handled.
         /// </para>
         /// <para>
-        /// The default is <see cref="DefaultMaxMessageSize"/> (128 MiB), which is more than OBS Studio sends on purpose: the largest message is the answer to
-        /// <see cref="GetSourceScreenshot"/>, a base64 text of an image of at most 4096 by 4096 pixels. Lower it when you do not ask for screenshots, to keep what a server that
-        /// you do not trust can make the client allocate small. OBS Studio itself never sends more than the default. The smallest value is 4096: a smaller one is raised to it. A change
-        /// holds at once: for the connection that is open, and for the message that is being received.
+        /// The default is <see cref="DefaultMaxMessageSize"/> (128 MiB), which is more than OBS Studio sends in nearly every case, but not in all of them. <b>Raise the value before you ask for
+        /// an answer that can be larger.</b> <see cref="GetSourceScreenshot"/> without an image width and height gives the image at the full resolution of the source (with a width and a height,
+        /// OBS Studio keeps each of them between 8 and 4096 pixels), so a very large source in a format that is not compressed can give more than the default as base64. And OBS Studio answers
+        /// a batch of requests with one message that holds all of its results, so several large answers in one batch add up. Such a legitimate answer ends the connection as described above,
+        /// unless the value is higher.
+        /// </para>
+        /// <para>
+        /// Lower the value instead when you do not ask for such answers, to keep what a server that you do not trust can make the client allocate small. The smallest value is 4096: a smaller
+        /// one is raised to it. A change holds at once: for the connection that is open, and for the message that is being received.
         /// </para>
         /// </remarks>
         public int MaxMessageSize
