@@ -13,13 +13,13 @@ internal static class ManualCatalog
 
     /// <summary>The manual requests and the shortcuts.</summary>
     public static IReadOnlyList<RequestDescriptor> Requests { get; } =
-    [
+    (RequestDescriptor[])[
         new(
             "Sleep",
             "General",
             "Sleeps for a time duration or number of frames. Only available in request batches with execution type SerialRealtime or SerialFrame: OBS Studio refuses it as a request of its own, so it can only be added to a batch.",
             "5.0.0",
-            [
+            (ParameterDescriptor[])[
                 new("sleepMillis", ParameterKind.Integer, "int?", false, "Number of milliseconds to sleep for (SerialRealtime, between 0 and 50000). Give this or sleepFrames, not both."),
                 new("sleepFrames", ParameterKind.Integer, "int?", false, "Number of frames to sleep for (SerialFrame, between 0 and 10000). Give this or sleepMillis, not both."),
             ],
@@ -30,7 +30,7 @@ internal static class ManualCatalog
             "General",
             "Triggers a hotkey using a sequence of keys.",
             "5.0.0",
-            [
+            (ParameterDescriptor[])[
                 new("keyId", ParameterKind.Enum, "ObsKey?", false, "The OBS key ID to use. See https://github.com/obsproject/obs-studio/blob/master/libobs/obs-hotkeys.h", EnumType: typeof(ObsKey)),
                 new("keyModifier", ParameterKind.Enum, "KeyModifier?", false, "Key modifiers to apply: any combination of Control, Shift, Alt and Command.", EnumType: typeof(KeyModifier)),
             ],
@@ -41,7 +41,7 @@ internal static class ManualCatalog
             "Shortcuts",
             "Sets the volume setting of an input, in mul. A shortcut of the client for SetInputVolume.",
             "5.0.0",
-            [
+            (ParameterDescriptor[])[
                 new("input", ParameterKind.Input, "InputRef", true, "The input to set the volume of, by name or by UUID."),
                 new("inputVolumeMul", ParameterKind.Number, "float", true, "Volume setting in mul (between 0 and 20)."),
             ],
@@ -53,7 +53,7 @@ internal static class ManualCatalog
             "Shortcuts",
             "Sets the volume setting of an input, in dB. A shortcut of the client for SetInputVolume.",
             "5.0.0",
-            [
+            (ParameterDescriptor[])[
                 new("input", ParameterKind.Input, "InputRef", true, "The input to set the volume of, by name or by UUID."),
                 new("inputVolumeDb", ParameterKind.Number, "float", true, "Volume setting in dB (between -100 and 26)."),
             ],
@@ -65,7 +65,7 @@ internal static class ManualCatalog
             "Shortcuts",
             "Opens a projector for a specific output video mix on a monitor. A shortcut of the client for OpenVideoMixProjector. " + ProjectorNote,
             "5.0.0",
-            [
+            (ParameterDescriptor[])[
                 new("videoMixType", ParameterKind.Enum, "MixType", true, "Type of mix to open.", EnumType: typeof(MixType)),
                 new("monitorIndex", ParameterKind.Integer, "int", true, "Monitor index, use GetMonitorList to obtain it. Use -1 for windowed mode."),
             ],
@@ -77,7 +77,7 @@ internal static class ManualCatalog
             "Shortcuts",
             "Opens a windowed projector for a specific output video mix. A shortcut of the client for OpenVideoMixProjector. " + ProjectorNote,
             "5.0.0",
-            [
+            (ParameterDescriptor[])[
                 new("videoMixType", ParameterKind.Enum, "MixType", true, "Type of mix to open.", EnumType: typeof(MixType)),
                 new("projectorGeometry", ParameterKind.Text, "string", true, "Size and position data for a windowed projector, in Qt Base64 encoded format. See ObsClient.GetGeometry."),
             ],
@@ -89,7 +89,7 @@ internal static class ManualCatalog
             "Shortcuts",
             "Opens a projector for a source on a monitor. A shortcut of the client for OpenSourceProjector. " + ProjectorNote,
             "5.0.0",
-            [
+            (ParameterDescriptor[])[
                 new("source", ParameterKind.Source, "SourceRef", true, "The source to open a projector for, by name or by UUID."),
                 new("monitorIndex", ParameterKind.Integer, "int", true, "Monitor index, use GetMonitorList to obtain it. Use -1 for windowed mode."),
                 new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the source is in, if the source is given by name."),
@@ -102,7 +102,7 @@ internal static class ManualCatalog
             "Shortcuts",
             "Opens a windowed projector for a source. A shortcut of the client for OpenSourceProjector. " + ProjectorNote,
             "5.0.0",
-            [
+            (ParameterDescriptor[])[
                 new("source", ParameterKind.Source, "SourceRef", true, "The source to open a projector for, by name or by UUID."),
                 new("projectorGeometry", ParameterKind.Text, "string", true, "Size and position data for a windowed projector, in Qt Base64 encoded format. See ObsClient.GetGeometry."),
                 new("canvasUuid", ParameterKind.Guid, "Guid?", false, "UUID of the canvas the source is in, if the source is given by name."),

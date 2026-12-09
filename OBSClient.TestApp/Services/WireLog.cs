@@ -139,7 +139,7 @@ internal sealed class WireLog
     {
         lock (this._gate)
         {
-            return [.. this._entries];
+            return (LogEntry[])[.. this._entries];
         }
     }
 

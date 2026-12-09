@@ -4,10 +4,10 @@ namespace OBSStudioClient.TestApp.Catalog;
 internal static class RequestCatalog
 {
     /// <summary>Gets all requests, in the order of the protocol documentation, and then the shortcuts.</summary>
-    public static IReadOnlyList<RequestDescriptor> All { get; } = [.. ProtocolCatalog.Requests, .. ManualCatalog.Requests];
+    public static IReadOnlyList<RequestDescriptor> All { get; } = (RequestDescriptor[])[.. ProtocolCatalog.Requests, .. ManualCatalog.Requests];
 
     /// <summary>Gets the categories, in the order in which they appear.</summary>
-    public static IReadOnlyList<string> Categories { get; } = [.. All.Select(request => request.Category).Distinct()];
+    public static IReadOnlyList<string> Categories { get; } = (string[])[.. All.Select(request => request.Category).Distinct()];
 
     /// <summary>Gets the events, in the order of the protocol documentation.</summary>
     public static IReadOnlyList<EventDescriptor> Events => ProtocolCatalog.Events;
