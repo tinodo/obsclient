@@ -40,7 +40,8 @@ Every build runs *conformance tests* that:
 - answer each request with the response that the protocol documents for it, and send every event the way the protocol documents it;
 - check the numeric values of the enums, which are embedded in the programs that use them;
 - check that every member of a request, a response and an event holds the kind of value that the protocol documents (a string, a number,
-  a boolean, an object or an array), and that a parameter can be left out exactly when the protocol says that its field is optional;
+  a boolean, an object or an array), and that an argument can be left out (the parameter accepts null and has a default value) exactly when
+  the protocol says that its field is optional;
 - read captures of **what a real OBS Studio answered and sent**, and fail when a member that OBS Studio sent is not given back. This is
   how the nested objects are checked, which the protocol only describes in prose.
 
