@@ -68,7 +68,7 @@ namespace OBSStudioClient.Tests.Conformance
             return $"{method.DeclaringType?.Name}.{method.Name}({parameters})";
         }
 
-        private static bool IsRef(Type type)
+        internal static bool IsRef(Type type)
         {
             var underlying = Nullable.GetUnderlyingType(type) ?? type;
             return underlying.IsValueType && underlying.Namespace == "OBSStudioClient.Classes" && underlying.Name.EndsWith("Ref", StringComparison.Ordinal);
