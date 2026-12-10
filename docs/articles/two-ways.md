@@ -76,7 +76,7 @@ listens to OBS Studio, also to what the user does in its window, and keeps the m
 - **A change returns when the model shows it.** Changes are methods on the objects, made one at a time in the order in which you ask for them, and each returns **when the model shows the change**, so
   that what you read next is what you changed (an output returns when OBS Studio has *begun* to start or stop, because a stream takes seconds to connect). When something goes wrong the exception says exactly what is known, whether the change was made, and what to do. A change is never made twice.
 - **You hear what changes.** `Changed` says what changed, in order, and every object implements `INotifyPropertyChanged`, so that a user interface can bind to them. When the model had to read
-  everything again (a lost connection came back, OBS Studio switched its scene collection, or your handlers were too slow), `Resynchronized` says so, and you read again what you hold.
+  everything again (a lost connection came back, OBS Studio switched its scene collection, your handlers were too slow, or the model fell behind OBS Studio and dropped events), `Resynchronized` says so, and you read again what you hold.
 - **It copes with OBS Studio.** It reconnects and reads everything again, follows a switch of the scene collection, and knows that OBS Studio keeps a scene or an input alive after it was
   removed. It is checked against a simulation of OBS Studio that reproduces what the real one does that surprises, and in CI against a real one.
 - **Nothing is hidden.** `obs.Client` is the `ObsClient`, for everything that the model does not offer (yet).
