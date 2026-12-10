@@ -72,6 +72,8 @@ catch (OperationCanceledException)
 > [!NOTE]
 > When the client is not `Disconnected`, `ConnectAsync` does nothing and returns `true`. To connect with other settings,
 > call `Disconnect()` and wait until `ConnectionState` is `Disconnected` (it is closed asynchronously) before you connect again.
+> This holds for a call that overlaps another one that is still connecting too: only the first call connects, and the result of the
+> second one says nothing about whether the first one succeeds (wait for `ConnectionState` to be `Connected`, or for the first call).
 
 ## The state of the connection
 
@@ -182,6 +184,33 @@ await client.ConnectAsync(
 ```
 
 There is no encryption between the client and OBS Studio, so connect across a network that you trust, or through a tunnel.
+
+## How large a message can be
+
+The client reads a message of OBS Studio into memory completely before it handles it, so what a server can make the client allocate has to
+be bounded. [`ObsClient.MaxMessageSize`](xref:OBSStudioClient.ObsClient.MaxMessageSize) is the largest message that it accepts, in bytes. The default
+is [`DefaultMaxMessageSize`](xref:OBSStudioClient.ObsClient.DefaultMaxMessageSize), 128 MiB: more than OBS Studio sends in nearly every case, but not in all of them.
+
+A message that is larger makes the client close the connection with the close code `MessageTooBig` (1009), which
+[`ConnectionClosed`](xref:OBSStudioClient.ObsClient.ConnectionClosed) reports. Nothing of the message is handled, the requests that were waiting for a response fail
+as they do when any connection ends, and `AutoReconnect` connects again when it is on.
+
+**Raise the limit before you ask for an answer that can be larger.** `GetSourceScreenshot` without an image width and height gives the image at the full resolution of the
+source (with a width and a height, OBS Studio keeps each of them between 8 and 4096 pixels), so a very large source in a format that is not compressed can give more than the
+default as base64. And OBS Studio answers a batch of requests with one message that holds all of its results, so several large answers in one batch add up. Such a legitimate
+answer ends the connection like any other message that is too large, unless the limit is higher:
+
+```csharp
+client.MaxMessageSize = 512 * 1024 * 1024;
+```
+
+Lower the limit instead when you do not ask for such answers and connect to a server that you do not control:
+
+```csharp
+client.MaxMessageSize = 8 * 1024 * 1024;
+```
+
+The smallest value is 4096, and a change holds at once, also for the message that is being received.
 
 ## Threads
 
