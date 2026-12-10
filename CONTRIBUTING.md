@@ -89,7 +89,11 @@ The tests in `OBSClient.Tests/Conformance` call every request method of `ObsClie
 is named after and compare what is sent with the snapshot, answer each request with the response the snapshot documents for it, and
 send every event the way the snapshot documents it. A missing request, a field that cannot be sent, a mistyped field name, a wrongly
 registered response, a method wired to another request, or a response or event the client cannot read fails the build; that
-includes the parts that are written by hand.
+includes the parts that are written by hand. `ProtocolShapeTests` also checks that every member of a request, a response and an
+event holds the kind of value that the protocol documents (string, number, boolean, object or array), and that an argument can be
+left out (the parameter accepts null and has a default value) exactly when the protocol says that its field is optional. A difference
+on purpose (a null that deletes a value, a parameter that stands for several fields, a method that is written by hand) is a decision in
+that class: it names the one difference that it allows for a parameter, with its reason, and a test fails when it is not needed any more.
 
 When obs-websocket publishes a new version (a scheduled workflow opens an issue when it does, and tries the update):
 
