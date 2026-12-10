@@ -218,11 +218,13 @@ namespace OBSStudioClient.Tests.Conformance
             var method = typeof(ProtocolShapeTests).GetMethod(nameof(SyntheticRequest), BindingFlags.NonPublic | BindingFlags.Static)!;
             var actual = FindDifferences(request, method).Select(difference => $"{difference.Parameter}: {difference.Kind}").OrderBy(text => text, StringComparer.Ordinal).ToArray();
 
-            // A nullable parameter without a default is what the old check took for one that can be left out: it is a difference of its own now.
+            // A nullable parameter without a default is what the old check took for one that can be left out: it is a difference of its own now. A parameter that does not accept null
+            // and has no default differs in two ways, and both are reported.
             var expected = new[]
             {
                 "notInProtocol: NoField",
                 "optionalButNoDefault: OptionalButNoDefault",
+                "optionalButNotNullable: OptionalButNoDefault",
                 "optionalButNotNullable: OptionalButNotNullable",
                 "requiredButDefault: RequiredButHasDefault",
                 "requiredButNullable: RequiredButNullable",
@@ -257,6 +259,14 @@ namespace OBSStudioClient.Tests.Conformance
             Assert.Equal(2, CheckParameters("Synthetic", "Synthetic", request, method, [new("Other", "value", Difference.RequiredButNullable, "a reason")]).Count());
             Assert.Equal(2, CheckParameters("Synthetic", "Synthetic", request, method, [new("Synthetic", "other", Difference.RequiredButNullable, "a reason")]).Count());
             Assert.Equal(2, CheckParameters("Synthetic", "Synthetic", request, method, [new("Synthetic", "value", Difference.OptionalButNoDefault, "a reason")]).Count());
+
+            // A parameter that does not accept null and cannot be left out differs in two ways: a decision for one of them keeps the other reported.
+            var optional = new ProtocolRequest([new("value", "String", true)], []);
+            var neither = typeof(ProtocolShapeTests).GetMethod(nameof(SyntheticNeitherNullNorDefault), BindingFlags.NonPublic | BindingFlags.Static)!;
+            Assert.Equal(2, CheckParameters("Synthetic", "Synthetic", optional, neither, []).Count());
+            Assert.Contains("does not accept null", Assert.Single(CheckParameters("Synthetic", "Synthetic", optional, neither, [new("Synthetic", "value", Difference.OptionalButNoDefault, "a reason")])), StringComparison.Ordinal);
+            Assert.Contains("cannot be left out", Assert.Single(CheckParameters("Synthetic", "Synthetic", optional, neither, [new("Synthetic", "value", Difference.OptionalButNotNullable, "a reason")])), StringComparison.Ordinal);
+            Assert.Empty(CheckParameters("Synthetic", "Synthetic", optional, neither, [new("Synthetic", "value", Difference.OptionalButNoDefault, "a reason"), new("Synthetic", "value", Difference.OptionalButNotNullable, "a reason")]));
         }
 
         [Fact]
@@ -328,6 +338,10 @@ namespace OBSStudioClient.Tests.Conformance
         }
 
         private static void SyntheticNullableNumber(int? value)
+        {
+        }
+
+        private static void SyntheticNeitherNullNorDefault(string value)
         {
         }
 
@@ -425,11 +439,13 @@ namespace OBSStudioClient.Tests.Conformance
 
                 if (field.Optional)
                 {
+                    // Independent of each other: a parameter that does not accept null and cannot be left out either differs in both ways, and a decision allows one of them only.
                     if (!acceptsNull)
                     {
                         yield return new(name, Difference.OptionalButNotNullable, $"'{name}' is optional in the protocol, but the parameter does not accept null");
                     }
-                    else if (!canBeLeftOut)
+
+                    if (!canBeLeftOut)
                     {
                         yield return new(name, Difference.OptionalButNoDefault, $"'{name}' is optional in the protocol, but the argument cannot be left out (the parameter has no default value)");
                     }
