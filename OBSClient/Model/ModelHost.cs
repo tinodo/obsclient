@@ -252,6 +252,7 @@ namespace OBSStudioClient.Model
             try
             {
                 this._client.PropertyChanged += this.OnClientPropertyChanged;
+                this._client.SetReconnectGate(this.CanReconnect);
                 this._timer = this._time.CreateTimer(_ => this.Post(new HostItem { Kind = HostItemKind.Wake }), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
                 this._loop = Task.Run(this.RunAsync);
             }
@@ -267,6 +268,7 @@ namespace OBSStudioClient.Model
         {
             this._stopped = true;
             this._client.PropertyChanged -= this.OnClientPropertyChanged;
+            this._client.SetReconnectGate(null);
             this._client.SetIngressTap(null);
             this._inbox.Writer.TryComplete();
             this._stopping.Cancel();
@@ -468,6 +470,14 @@ namespace OBSStudioClient.Model
         private static bool IsEssential(EventType eventType)
         {
             return IsCollectionEvent(eventType) || eventType == EventType.ExitStarted;
+        }
+
+        // Asked by the reconnect of the client: once a connection was ended because too many events waited (see Admit), no other is made while any of them still waits. A loop that is held up
+        // would have the next connection overflow at once, and a connection that is made again and again would put an event over the number every time (see IsEssential): the inbox is bounded
+        // by the number and one more, not by the number of times that the connection is made.
+        private bool CanReconnect()
+        {
+            return Volatile.Read(ref this._endedSession) == 0 || Volatile.Read(ref this._waitingEvents) <= 0;
         }
 
         // The client decides by itself, a little after it has reported the end of a connection, that it will not reconnect (OBS Studio ended the session on

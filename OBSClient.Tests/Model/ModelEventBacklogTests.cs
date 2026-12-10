@@ -174,6 +174,25 @@ namespace OBSStudioClient.Tests.Model
         }
 
         [Fact]
+        public async Task TheConnectionIsNotMadeAgain_WhileTheEventsOfTheOneThatWasEndedStillWait()
+        {
+            await using var test = await Fixture.StartAsync(capacity: 10);
+            await test.HoldTheLoopAsync();
+            await test.FloodAsync(40);
+            await ModelRig.EventuallyAsync(() => test.Closes.Length == 1, "the connection to be ended");
+
+            // The loop is held up still. The reconnect of AutoReconnect is due every 3 seconds, and waits while events wait: a connection that was made again and again would put an event over
+            // the number each time (one that cannot be dropped is kept, see TheEventThatSaysThatOBSStudioExits...), and the inbox would grow with the number of connections.
+            await Task.Delay(TimeSpan.FromSeconds(7));
+            Assert.Equal(1, test.Rig.Responder.Handshakes);
+            Assert.Equal(10, test.Host.WaitingEvents);
+            Assert.True(test.Rig.Model.Client.AutoReconnect);
+
+            test.Release();
+            await test.SynchronizedAgainAsync(handshakes: 2, resynchronized: 1);
+        }
+
+        [Fact]
         public async Task WhenAutoReconnectIsOff_TheModelIsDisconnected_WhenTheConnectionWasEnded()
         {
             await using var test = await Fixture.StartAsync(capacity: 10, autoReconnect: false);

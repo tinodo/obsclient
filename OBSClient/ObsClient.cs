@@ -1841,7 +1841,7 @@
 
         private void ReconnectTimerCallback(object? state)
         {
-            if (this._autoReconnect && this._connectionState == ConnectionState.Disconnected)
+            if (this._autoReconnect && this._connectionState == ConnectionState.Disconnected && this.ReconnectAllowed)
             {
                 // The same step as ConnectAsync takes: a call of ConnectAsync that overlaps this callback makes no second session, whichever comes first.
                 ConnectionSession? session;
