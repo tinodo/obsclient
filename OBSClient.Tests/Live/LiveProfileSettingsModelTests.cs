@@ -91,6 +91,7 @@ namespace OBSStudioClient.Tests.Live
                 Directory.CreateDirectory(folder);
                 await model.Profiles.CreateAsync(made).WaitAsync(Wait);
                 Assert.Equal(made, model.Profiles.Current);
+                await LiveObs.WaitForTheInterfaceAsync(client);
                 var fresh = await model.GetVideoSettingsAsync();
                 var freshService = await model.GetStreamServiceAsync();
                 output.WriteLine($"The new profile '{made}': {fresh}; {freshService} with the fields {Fields(freshService.Settings)}; the folder is {await model.GetRecordDirectoryAsync()}.");
