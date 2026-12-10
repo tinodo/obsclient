@@ -4,3 +4,5 @@
 tools/protocol/obs-websocket-protocol.json text eol=lf
 tools/protocol/overlay.toml text eol=lf
 OBSClient.Tests/Protocol/protocol.schema.json text eol=lf
+# The lock files of the restore (see CONTRIBUTING.md, "Dependency updates"): NuGet writes them with the line ending of the system it runs on.
+packages.lock.json text eol=lf

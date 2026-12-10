@@ -335,6 +335,25 @@ for it (a security update still is, see `.github/dependabot.yml`), and a test fa
 (`gh api repos/NuGet/NuGetGallery/contents/Directory.Packages.props -H "Accept: application/vnd.github.raw"` shows it), raise the version in
 `OBSClient.Tests/OBSClient.Tests.csproj` and in `ReadmeTests`, and run those tests.
 
+**The restores are locked.** `OBSClient` and `OBSClient.Tests` record the packages that a restore gets, each with a hash, in a `packages.lock.json`
+next to the project (`RestorePackagesWithLockFile`), and the restores of CI and of the release (`build.yml`, `publish.yml`) run with `--locked-mode`.
+A restore that would get another version, other content under the same version (error NU1403), or that finds a lock file that no longer matches
+the project (NU1004) fails instead of building with what it got. This does not pin more than before (NuGet already restores the lowest version that
+satisfies a requirement): what it adds is the check of the hash, and a restore that fails when the dependencies change without anyone seeing it.
+It is also what the *Pinned-Dependencies* check of the OpenSSF Scorecard asks of a `dotnet restore`.
+
+So a change of a `PackageReference` comes with its lock files: run
+
+```shell
+dotnet restore OBSClient/OBSClient.csproj --force-evaluate
+dotnet restore OBSClient.Tests/OBSClient.Tests.csproj --force-evaluate
+```
+
+and commit the `packages.lock.json` files that changed (the tests also get the dependency of the library, so a change of the library changes both).
+Dependabot updates the lock files together with the project file where it can, but not always (it has had gaps with a project that only gets a
+package through a project reference): when a pull request of Dependabot fails the *Restore* step with NU1004, run the commands in its branch and
+push the result. The test app (`OBSClient.TestApp`, which restores a graph for each platform), the samples and the DocFX tool are not locked.
+
 ## OpenSSF Scorecard
 
 The *Scorecard* workflow (`.github/workflows/scorecard.yml`) runs the [OpenSSF Scorecard](https://scorecard.dev) on every push to `main` and every

@@ -6,6 +6,8 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <RootNamespace>OBSStudioClient.Tests</RootNamespace>
+    <!-- Recorded in packages.lock.json, and restored in locked mode by CI: see OBSClient.csproj and CONTRIBUTING.md, "Dependency updates". -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
   <ItemGroup>
