@@ -91,10 +91,11 @@ namespace OBSStudioClient.Model
         /// <para>
         /// The model applies the events one at a time, in order, and nothing of yours runs on the loop that does it, so in normal use it keeps up with OBS Studio and this number is
         /// never reached. When it is held up (the computer has no thread to give it, say), or a server sends more than it can apply, the events that it has not applied wait in memory.
-        /// When more than this number wait, the events that arrive are dropped, so that the memory does not grow for ever, until the model has caught up. It reads everything again then,
-        /// as it does after a connection was lost, and <see cref="ObsModel.Resynchronized"/> is raised: read again what you hold. What an event told that is not a state of the model
-        /// (a custom event, a screenshot that was saved) is lost with it. The events that begin and end a change of the scene collection, and the one that says that OBS Studio is
-        /// exiting, are never dropped.
+        /// When more than this number wait, the model ends the connection, with the close code <see cref="WebSocketCloseCode.PolicyViolation"/> that <see cref="ObsClient.ConnectionClosed"/>
+        /// reports, so that the memory does not grow for ever; what arrives on it meanwhile is dropped. It does not try to go on without those events: what an event tells (that OBS Studio
+        /// removed something that it goes on listing, that an output started or stopped) is not all in what the model reads. So it is as if the connection was lost: when
+        /// <see cref="AutoReconnect"/> is on, the connection is made again and the model reads everything, and <see cref="ObsModel.Resynchronized"/> is raised; when it is off, the model is
+        /// <see cref="ObsModelState.Disconnected"/>.
         /// </para>
         /// <para>
         /// Lower it when you connect to a server that you do not control (see also <see cref="ObsClient.MaxMessageSize"/>).

@@ -1,62 +1,59 @@
 namespace OBSStudioClient.Tests.Model
 {
+    using System.Net.WebSockets;
+    using OBSStudioClient.Enums;
     using OBSStudioClient.Model;
     using OBSStudioClient.Tests.TestSupport;
 
     /// <summary>
-    /// What the model does when more events of OBS Studio wait for it than may (<see cref="ObsModelOptions.MaxPendingEvents"/>): the new ones are dropped, so that the memory does not grow
-    /// without a limit, and when the loop has caught up the model reads everything again. The loop of the model is held to bring that about.
+    /// What the model does when more events of OBS Studio wait for it than may (<see cref="ObsModelOptions.MaxPendingEvents"/>): it ends the connection, as if it was lost, and reads everything again on
+    /// the one that replaces it. The loop of the model is held to bring that about.
     /// </summary>
     public class ModelEventBacklogTests
     {
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
-        private const int GeneralEvents = 1;
-
-        private const int ConfigEvents = 2;
-
         private const int InputEvents = 8;
 
         [Fact]
-        public async Task WhenMoreEventsWaitThanMayBeKept_TheNewOnesAreDropped_AndTheModelReadsEverythingAgain()
+        public async Task WhenMoreEventsWaitThanMayBeKept_TheConnectionIsEnded_AndTheModelReadsEverythingOnTheOneThatReplacesIt()
         {
             await using var test = await Fixture.StartAsync(capacity: 20);
             var inputBefore = test.Input;
             await test.HoldTheLoopAsync();
 
-            // 100 changes of the volume and then the mute: 101 events, of which 20 fit in the inbox. OBS Studio holds the volume and the mute that they ended with.
-            for (var i = 1; i <= 100; i++)
-            {
-                await test.VolumeAsync(i / 200.0);
-            }
-
-            await test.Rig.Responder.SendEventAsync("InputMuteStateChanged", new { inputName = "Mic", inputUuid = test.Mic, inputMuted = true }, InputEvents);
+            // 100 changes of the volume and then the mute: the client reads them, the inbox takes 20, and the one that does not fit ends the connection. OBS Studio holds what they ended with.
+            await test.FloodAsync(100);
             test.SetWorld(muted: true, volumeMul: 0.5);
-            await ModelRig.EventuallyAsync(() => test.Host.DroppedEvents == 81, "the client to read all the events");
+            await ModelRig.EventuallyAsync(() => test.Closes.Length == 1, "the connection to be ended");
 
-            // The inbox holds no more than it may, and the loop has not applied any of it.
+            // The inbox holds no more than it may, the loop has applied none of it, the connection ended with the code that says why, and AutoReconnect was not switched off.
+            var closed = test.Closes[0];
+            Assert.Equal(WebSocketCloseCode.PolicyViolation, closed.WebSocketCloseCode);
+            Assert.Contains("could not keep up", closed.WebSocketCloseDescription, StringComparison.Ordinal);
             Assert.Equal(20, test.Host.WaitingEvents);
+            Assert.True(test.Host.DroppedEvents >= 1);
             Assert.Equal(1f, test.Input.VolumeMul);
+            Assert.True(test.Rig.Model.Client.AutoReconnect);
 
             test.Release();
-            await test.SynchronizedAgainAsync(1);
+            await test.SynchronizedAgainAsync(handshakes: 2, resynchronized: 1);
 
-            // What the events that were dropped said is in the model, because it was read again: the events that were not dropped only got it to 0.1.
+            // The model was read on the connection that replaced the first: what the events that were never applied said is in it, in the objects that the application holds.
             Assert.Equal(0.5f, test.Input.VolumeMul);
             Assert.True(test.Input.IsMuted);
             Assert.Same(inputBefore, test.Input);
             Assert.Equal(0, test.Host.WaitingEvents);
-            Assert.Equal(81, test.Host.DroppedEvents);
         }
 
         [Fact]
-        public async Task WhenNoMoreEventsWaitThanMayBeKept_NoneIsDropped_AndTheModelIsNotReadAgain()
+        public async Task WhenNoMoreEventsWaitThanMayBeKept_NoneIsDropped_AndTheConnectionIsNotEnded()
         {
             await using var test = await Fixture.StartAsync(capacity: 100);
             await test.HoldTheLoopAsync();
             var batches = test.Rig.Responder.Batches;
 
-            // The held event, and 50 that wait: they fit. OBS Studio is said to hold another volume than the events end with, to show that the model is not read.
+            // The held event, and 50 that wait: they fit. OBS Studio is said to hold another volume than the events end with, to show that the model is not read again.
             for (var i = 1; i <= 50; i++)
             {
                 await test.VolumeAsync(i / 200.0);
@@ -67,100 +64,56 @@ namespace OBSStudioClient.Tests.Model
             await ModelRig.EventuallyAsync(() => test.Host.WaitingEvents == 0 && test.Input.VolumeMul == 0.25f, "the model to apply the events");
 
             Assert.Equal(0, test.Host.DroppedEvents);
+            Assert.Empty(test.Closes);
             Assert.Equal(0, test.Resynchronized);
+            Assert.Equal(1, test.Rig.Responder.Handshakes);
             Assert.Equal(batches, test.Rig.Responder.Batches);
             Assert.Equal(ObsModelState.Synchronized, test.Rig.Model.State);
         }
 
         [Fact]
-        public async Task AnotherEpisode_AfterTheFirstOne_IsHandledTheSame()
+        public async Task TheConnectionThatReplacesTheOneThatWasEnded_IsEndedToo_WhenTheEventsPileUpOnIt()
         {
             await using var test = await Fixture.StartAsync(capacity: 10);
-            var inputBefore = test.Input;
 
             await test.HoldTheLoopAsync();
-            for (var i = 1; i <= 40; i++)
-            {
-                await test.VolumeAsync(i / 100.0);
-            }
-
+            await test.FloodAsync(40);
             test.SetWorld(muted: true, volumeMul: 0.4);
-            await ModelRig.EventuallyAsync(() => test.Host.DroppedEvents == 30, "the client to read the events of the first episode");
+            await ModelRig.EventuallyAsync(() => test.Closes.Length == 1, "the first connection to be ended");
             test.Release();
-            await test.SynchronizedAgainAsync(1);
+            await test.SynchronizedAgainAsync(handshakes: 2, resynchronized: 1);
             Assert.Equal(0.4f, test.Input.VolumeMul);
-            Assert.True(test.Input.IsMuted);
+            Assert.Equal(0, test.Host.WaitingEvents);
 
-            // Events are taken in again after the model has read everything: the second time is the same as the first.
+            // Nothing is left over from the first episode: the count of what waits is right, and the second connection is ended in the same way.
             await test.HoldTheLoopAsync();
-            for (var i = 1; i <= 40; i++)
-            {
-                await test.VolumeAsync(i / 200.0);
-            }
-
+            await test.FloodAsync(40);
             test.SetWorld(muted: false, volumeMul: 0.2);
-            await ModelRig.EventuallyAsync(() => test.Host.DroppedEvents == 60, "the client to read the events of the second episode");
+            await ModelRig.EventuallyAsync(() => test.Closes.Length == 2, "the second connection to be ended");
             Assert.Equal(10, test.Host.WaitingEvents);
             test.Release();
-            await test.SynchronizedAgainAsync(2);
+            await test.SynchronizedAgainAsync(handshakes: 3, resynchronized: 2);
 
             Assert.Equal(0.2f, test.Input.VolumeMul);
             Assert.False(test.Input.IsMuted);
-            Assert.Same(inputBefore, test.Input);
             Assert.Equal(0, test.Host.WaitingEvents);
         }
 
         [Fact]
-        public async Task TheEventsOfASceneCollectionChange_AndTheExitOfObsStudio_AreNeverDropped()
+        public async Task WhenAutoReconnectIsOff_TheModelIsDisconnected_WhenTheConnectionWasEnded()
         {
-            await using var test = await Fixture.StartAsync(capacity: 5);
-            var before = test.Input;
+            await using var test = await Fixture.StartAsync(capacity: 10, autoReconnect: false);
             await test.HoldTheLoopAsync();
-            for (var i = 1; i <= 30; i++)
-            {
-                await test.VolumeAsync(i / 200.0);
-            }
-
-            await ModelRig.EventuallyAsync(() => test.Host.DroppedEvents == 25, "the client to read the events");
-            Assert.Equal(5, test.Host.WaitingEvents);
-
-            // They wait, beyond the number that may, and none of them counts as dropped.
-            await test.Rig.Responder.SendEventAsync("CurrentSceneCollectionChanging", new { sceneCollectionName = "Untitled" }, ConfigEvents);
-            await test.Rig.Responder.SendEventAsync("CurrentSceneCollectionChanged", new { sceneCollectionName = "Untitled" }, ConfigEvents);
-            await test.Rig.Responder.SendEventAsync("ExitStarted", new { }, GeneralEvents);
-            await ModelRig.EventuallyAsync(() => test.Host.WaitingEvents == 8, "the three events to wait in the inbox");
-            Assert.Equal(25, test.Host.DroppedEvents);
+            await test.FloodAsync(40);
+            await ModelRig.EventuallyAsync(() => test.Closes.Length == 1, "the connection to be ended");
 
             test.Release();
+            await ModelRig.EventuallyAsync(() => test.Rig.Model.State == ObsModelState.Disconnected, "the model to be disconnected", TimeSpan.FromSeconds(30));
 
-            // The switch of the collection was applied: what the application held belongs to the collection that was left. And OBS Studio is exiting.
-            await ModelRig.EventuallyAsync(() => before.State == ObsObjectState.Gone && test.Rig.Model.State == ObsModelState.Synchronized && test.Rig.Model.Inputs.Contains("Mic"), "the model to be of the new collection", TimeSpan.FromSeconds(30));
-            Assert.NotSame(before, test.Rig.Model.Inputs["Mic"]);
-            Assert.True(test.Rig.Model.IsExiting);
-            Assert.Equal(25, test.Host.DroppedEvents);
-            Assert.Equal(0, test.Host.WaitingEvents);
-        }
-
-        [Fact]
-        public async Task WhenTheConnectionIsLostWhileEventsWereDropped_TheModelIsComplete_AfterTheConnectionIsRestored()
-        {
-            await using var test = await Fixture.StartAsync(capacity: 10);
-            await test.HoldTheLoopAsync();
-            for (var i = 1; i <= 40; i++)
-            {
-                await test.VolumeAsync(i / 100.0);
-            }
-
-            await ModelRig.EventuallyAsync(() => test.Host.DroppedEvents == 30, "the client to read the events");
-            test.Rig.Responder.AbortConnection();
-            test.SetWorld(muted: true, volumeMul: 0.4);
-
-            // The connection ends behind the item that tells the loop that events were dropped, and the client connects again by itself.
-            test.Release();
-            await ModelRig.EventuallyAsync(() => test.Rig.Responder.Handshakes == 2 && test.Rig.Model.State == ObsModelState.Synchronized && test.Input.IsMuted, "the model to be read on the connection that replaced the first", TimeSpan.FromSeconds(30));
-
-            Assert.Equal(0.4f, test.Input.VolumeMul);
-            Assert.Equal(0, test.Host.WaitingEvents);
+            // Nothing connects again: it was asked for.
+            await Task.Delay(TimeSpan.FromSeconds(4));
+            Assert.Equal(ObsModelState.Disconnected, test.Rig.Model.State);
+            Assert.Equal(1, test.Rig.Responder.Handshakes);
         }
 
         [Fact]
@@ -173,6 +126,8 @@ namespace OBSStudioClient.Tests.Model
         // A model of OBS Studio with one input, whose loop can be held at the first event that reaches it: the events that come after pile up behind it.
         private sealed class Fixture : IAsyncDisposable
         {
+            private readonly object _lock = new();
+            private readonly List<ConnectionClosedEventArgs> _closes = [];
             private ManualResetEventSlim? _held;
             private int _resynchronized;
 
@@ -193,12 +148,33 @@ namespace OBSStudioClient.Tests.Model
             // How many times the model said that it was read again, after the connection was made.
             public int Resynchronized => Volatile.Read(ref this._resynchronized);
 
-            public static async Task<Fixture> StartAsync(int capacity)
+            // The ends of connections that the client reported.
+            public ConnectionClosedEventArgs[] Closes
+            {
+                get
+                {
+                    lock (this._lock)
+                    {
+                        return this._closes.ToArray();
+                    }
+                }
+            }
+
+            public static async Task<Fixture> StartAsync(int capacity, bool autoReconnect = true)
             {
                 Guid mic = Guid.Empty;
-                var rig = await ModelRig.ConnectedAsync(world => mic = world.AddInput("Mic", "wasapi_input_capture", 2), new ObsModelOptions { MaxPendingEvents = capacity });
+                var rig = await ModelRig.ConnectedAsync(
+                    world => mic = world.AddInput("Mic", "wasapi_input_capture", 2),
+                    new ObsModelOptions { MaxPendingEvents = capacity, AutoReconnect = autoReconnect });
                 var fixture = new Fixture(rig, mic);
                 rig.Model.Resynchronized += (_, _) => Interlocked.Increment(ref fixture._resynchronized);
+                rig.Model.Client.ConnectionClosed += (_, e) =>
+                {
+                    lock (fixture._lock)
+                    {
+                        fixture._closes.Add(e);
+                    }
+                };
                 return fixture;
             }
 
@@ -231,6 +207,24 @@ namespace OBSStudioClient.Tests.Model
                 return this.Rig.Responder.SendEventAsync("InputVolumeChanged", new { inputName = "Mic", inputUuid = this.Mic, inputVolumeMul = volumeMul, inputVolumeDb = -6.0 }, InputEvents);
             }
 
+            // Sends changes of the volume and then the mute, as OBS Studio does, until the connection is ended or all are sent: a client that ends the connection does not read the rest.
+            public async Task FloodAsync(int volumeEvents)
+            {
+                try
+                {
+                    for (var i = 1; i <= volumeEvents; i++)
+                    {
+                        await this.VolumeAsync(i / 200.0);
+                    }
+
+                    await this.Rig.Responder.SendEventAsync("InputMuteStateChanged", new { inputName = "Mic", inputUuid = this.Mic, inputMuted = true }, InputEvents);
+                }
+                catch (Exception exception) when (exception is IOException or WebSocketException or ObjectDisposedException or InvalidOperationException)
+                {
+                    // The model ended the connection.
+                }
+            }
+
             // What OBS Studio holds, which is what the model reads when it reads everything again.
             public void SetWorld(bool muted, double volumeMul)
             {
@@ -242,11 +236,14 @@ namespace OBSStudioClient.Tests.Model
                 });
             }
 
-            // The model has read everything again (this many times), and says so.
-            public async Task SynchronizedAgainAsync(int times)
+            // The client has connected again (this many connections in all), and the model has read everything on it (this many times since the first), and says so.
+            public async Task SynchronizedAgainAsync(int handshakes, int resynchronized)
             {
-                await ModelRig.EventuallyAsync(() => this.Resynchronized >= times && this.Rig.Model.State == ObsModelState.Synchronized, "the model to read everything again", TimeSpan.FromSeconds(30));
-                Assert.Equal(times, this.Resynchronized);
+                await ModelRig.EventuallyAsync(
+                    () => this.Rig.Responder.Handshakes == handshakes && this.Resynchronized >= resynchronized && this.Rig.Model.State == ObsModelState.Synchronized,
+                    "the model to read everything on the connection that replaced the one that was ended",
+                    TimeSpan.FromSeconds(30));
+                Assert.Equal(resynchronized, this.Resynchronized);
             }
 
             public async ValueTask DisposeAsync()

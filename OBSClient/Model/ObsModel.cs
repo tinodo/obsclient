@@ -206,8 +206,7 @@ namespace OBSStudioClient.Model
         /// collection that was left, and what is in the new one is new objects, also when a scene of the same name (or UUID) is in both. The same happens when the connection
         /// is lost while OBS Studio is changing its scene collection and is restored afterwards: the model cannot tell whether OBS Studio went to another collection or came
         /// back to the same one, so it takes it for a change. It is
-        /// also raised when notifications were dropped because your handlers were too slow (see <see cref="ObsModelOptions.MaxPendingNotifications"/>), and when events of OBS Studio were
-        /// dropped because the model fell behind and read everything again (see <see cref="ObsModelOptions.MaxPendingEvents"/>).
+        /// also raised when notifications were dropped because your handlers were too slow (see <see cref="ObsModelOptions.MaxPendingNotifications"/>).
         /// </summary>
         /// <remarks>
         /// It is raised after the PropertyChanged events of what changed while the model was read (see <see cref="Changed"/>), so an application that is bound
