@@ -34,6 +34,10 @@
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <!-- On GitHub Actions the paths of the sources are normalized, so that a build of a commit is the same wherever it was made. -->
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+    <!-- The packages that a restore gets, with a hash of each, are recorded in packages.lock.json. The restores of CI and of the release run in
+         locked mode (the option locked-mode of dotnet restore), so that a restore that would get another version, or other content under the same
+         version, fails instead of building with it. See CONTRIBUTING.md, "Dependency updates". -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
   <ItemGroup>
