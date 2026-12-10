@@ -17,6 +17,10 @@ namespace OBSStudioClient.Tests.Model
 
         private const int OutputEvents = 64;
 
+        private const int GeneralEvents = 1;
+
+        private const int ConfigEvents = 2;
+
         [Fact]
         public async Task WhenMoreEventsWaitThanMayBeKept_TheConnectionIsEnded_AndTheModelReadsEverythingOnTheOneThatReplacesIt()
         {
@@ -70,6 +74,50 @@ namespace OBSStudioClient.Tests.Model
             // What an event of the connection before said does not outweigh what OBS Studio says on this one.
             Assert.Equal(ObsOutputStatus.Stopped, test.Rig.Model.Outputs.Stream.Status);
             Assert.False(test.Rig.Model.Outputs.Stream.IsActive);
+        }
+
+        [Fact]
+        public async Task TheEventThatSaysThatOBSStudioExits_IsKept_WhenItIsTheOneThatDoesNotFit()
+        {
+            await using var test = await Fixture.StartAsync(capacity: 20);
+            var exits = 0;
+            test.Rig.Model.ExitStarted += (_, _) => Interlocked.Increment(ref exits);
+            await test.HoldTheLoopAsync();
+
+            // 19 changes of the volume and the mute fill the inbox, and the event that OBS Studio sends when it exits is the first that does not fit: the connection is ended all the same, and a
+            // connection that cannot be made again afterwards (OBS Studio is gone) must not be taken for a lost one.
+            await test.FloodAsync(19);
+            await test.SendAsync("ExitStarted", new { }, GeneralEvents);
+            await ModelRig.EventuallyAsync(() => test.Closes.Length == 1, "the connection to be ended");
+            Assert.Equal(21, test.Host.WaitingEvents);
+            Assert.Equal(0, test.Host.DroppedEvents);
+
+            test.Release();
+            await ModelRig.EventuallyAsync(() => Volatile.Read(ref exits) == 1, "the model to tell that OBS Studio exits");
+        }
+
+        [Fact]
+        public async Task TheEventThatBeginsAChangeOfTheSceneCollection_IsKept_WhenItIsTheOneThatDoesNotFit()
+        {
+            await using var test = await Fixture.StartAsync(capacity: 20);
+            var inputBefore = test.Input;
+            await test.HoldTheLoopAsync();
+
+            await test.FloodAsync(19);
+            await test.SendAsync("CurrentSceneCollectionChanging", new { sceneCollectionName = "Other" }, ConfigEvents);
+            await ModelRig.EventuallyAsync(() => test.Closes.Length == 1, "the connection to be ended");
+
+            // The gate that holds the writes back counts the event as it is read, and the loop gets it in order: no change is written with what was learned from the collection that OBS Studio leaves.
+            Assert.Equal(1, test.Host.CollectionEventsRead);
+            Assert.Equal(21, test.Host.WaitingEvents);
+            Assert.Equal(0, test.Host.DroppedEvents);
+
+            test.Release();
+            await test.SynchronizedAgainAsync(handshakes: 2, resynchronized: 1);
+
+            // The connection ended while OBS Studio changed its collection: the model takes it for a change, and what it held of the collection that was left is gone.
+            Assert.Equal(ObsObjectState.Gone, inputBefore.State);
+            Assert.NotSame(inputBefore, test.Input);
         }
 
         [Fact]
@@ -268,11 +316,17 @@ namespace OBSStudioClient.Tests.Model
             }
 
             // What OBS Studio sends when the stream stopped: a client that has ended the connection does not read it, and the send can fail.
-            public async Task StreamStoppedAsync()
+            public Task StreamStoppedAsync()
+            {
+                return this.SendAsync("StreamStateChanged", new { outputActive = false, outputState = "OBS_WEBSOCKET_OUTPUT_STOPPED" }, OutputEvents);
+            }
+
+            // Sends an event, unless the client has ended the connection already.
+            public async Task SendAsync(string type, object data, int intent)
             {
                 try
                 {
-                    await this.Rig.Responder.SendEventAsync("StreamStateChanged", new { outputActive = false, outputState = "OBS_WEBSOCKET_OUTPUT_STOPPED" }, OutputEvents);
+                    await this.Rig.Responder.SendEventAsync(type, data, intent);
                 }
                 catch (Exception exception) when (exception is IOException or WebSocketException or ObjectDisposedException or InvalidOperationException)
                 {

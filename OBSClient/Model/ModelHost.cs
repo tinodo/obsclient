@@ -432,8 +432,10 @@ namespace OBSStudioClient.Model
 
         // Whether an event is put in the inbox. When more events wait than may (ObsModelOptions.MaxPendingEvents) the loop does not keep up: it is held up, or the server sends more than the
         // model can apply, and an inbox that grows with every event would take all of the memory. The model does not try to go on without the events that it would have to drop: what an event
-        // tells (the removal of what OBS Studio goes on listing, the start or the end of an output, that OBS Studio exits) is not all in what a read gives back. The connection is ended instead,
-        // as if it was lost, and what arrives on it meanwhile is dropped: the connection that replaces it (AutoReconnect) is read from the start, which is what the model does after a lost one.
+        // tells (the removal of what OBS Studio goes on listing, the start or the end of an output) is not all in what a read gives back. The connection is ended instead, as if it was lost,
+        // and what arrives on it meanwhile is dropped: the connection that replaces it (AutoReconnect) is read from the start, which is what the model does after a lost one.
+        // The receive loop reads nothing more once the connection is ended, so at most one event goes over the number on a connection: the first that does not fit. It is queued all the same
+        // when the model cannot do without it once the connection is gone (see IsEssential).
         private bool Admit(IngressItem item)
         {
             if (Interlocked.Increment(ref this._waitingEvents) <= this._maxWaitingEvents)
@@ -441,21 +443,31 @@ namespace OBSStudioClient.Model
                 return true;
             }
 
-            Interlocked.Decrement(ref this._waitingEvents);
-            Interlocked.Increment(ref this._droppedEvents);
-
-            // Once for each connection: the receive loop stops reading when it returns, but the end of the connection takes a moment.
+            // Once for each connection. It is ended before anything of the application runs (a logger can wait): nothing is written on it from then on. Not on the loop (nothing of the
+            // application runs there, and it is the loop that does not keep up): this is the receive loop of the client, which stops reading when it returns.
             if (Interlocked.Exchange(ref this._endedSession, item.SessionId) != item.SessionId)
             {
+                this._client.CloseSession(item.SessionId, WebSocketCloseCode.PolicyViolation, "The model could not keep up with the events of OBS Studio.");
                 this._logger.LogWarning(
                     "More than {Capacity} events of OBS Studio are waiting for the model. The connection is ended, and the model reads everything again on the one that replaces it (when AutoReconnect is on).",
                     this._maxWaitingEvents);
-
-                // Not on the loop (nothing of the application runs there, and it is the loop that does not keep up): this is the receive loop of the client, which stops reading when it returns.
-                this._client.CloseSession(item.SessionId, WebSocketCloseCode.PolicyViolation, "The model could not keep up with the events of OBS Studio.");
             }
 
+            if (IsEssential(item.Event!.EventType))
+            {
+                return true;
+            }
+
+            Interlocked.Decrement(ref this._waitingEvents);
+            Interlocked.Increment(ref this._droppedEvents);
             return false;
+        }
+
+        // The events that the model cannot do without when the connection is ended: a change of the scene collection (the gate of the writes counts them as they are read, and the loop has to see
+        // them in order), and that OBS Studio exits (nothing can be read once it is gone, and it is what tells a closed OBS Studio from a lost connection).
+        private static bool IsEssential(EventType eventType)
+        {
+            return IsCollectionEvent(eventType) || eventType == EventType.ExitStarted;
         }
 
         // The client decides by itself, a little after it has reported the end of a connection, that it will not reconnect (OBS Studio ended the session on
