@@ -15,6 +15,8 @@ namespace OBSStudioClient.Tests.Model
 
         private const int InputEvents = 8;
 
+        private const int OutputEvents = 64;
+
         [Fact]
         public async Task WhenMoreEventsWaitThanMayBeKept_TheConnectionIsEnded_AndTheModelReadsEverythingOnTheOneThatReplacesIt()
         {
@@ -44,6 +46,30 @@ namespace OBSStudioClient.Tests.Model
             Assert.True(test.Input.IsMuted);
             Assert.Same(inputBefore, test.Input);
             Assert.Equal(0, test.Host.WaitingEvents);
+        }
+
+        [Fact]
+        public async Task AnOutputThatStopped_WhileTheEventsWereDropped_IsStoppedOnTheConnectionThatReplacesIt()
+        {
+            await using var test = await Fixture.StartAsync(capacity: 20);
+            test.SetStream(ObsOutputStatus.Started);
+            await test.Rig.Responder.SendEventAsync("StreamStateChanged", new { outputActive = true, outputState = "OBS_WEBSOCKET_OUTPUT_STARTED" }, OutputEvents);
+            await ModelRig.EventuallyAsync(() => test.Rig.Model.Outputs.Stream.Status == ObsOutputStatus.Started, "the stream to show as started");
+
+            // The event that says that the stream stopped comes after those that do not fit: the model never applies it on the connection that it was sent on.
+            await test.HoldTheLoopAsync();
+            await test.FloodAsync(100);
+            test.SetStream(ObsOutputStatus.Stopped);
+            await test.StreamStoppedAsync();
+            await ModelRig.EventuallyAsync(() => test.Closes.Length == 1, "the connection to be ended");
+            Assert.Equal(ObsOutputStatus.Started, test.Rig.Model.Outputs.Stream.Status);
+
+            test.Release();
+            await test.SynchronizedAgainAsync(handshakes: 2, resynchronized: 1);
+
+            // What an event of the connection before said does not outweigh what OBS Studio says on this one.
+            Assert.Equal(ObsOutputStatus.Stopped, test.Rig.Model.Outputs.Stream.Status);
+            Assert.False(test.Rig.Model.Outputs.Stream.IsActive);
         }
 
         [Fact]
@@ -234,6 +260,24 @@ namespace OBSStudioClient.Tests.Model
                     var mic = world.Inputs[index];
                     world.Inputs[index] = (mic.Uuid, mic.Name, mic.Kind, mic.Caps, muted, volumeMul);
                 });
+            }
+
+            public void SetStream(ObsOutputStatus status)
+            {
+                this.Rig.Responder.Change(world => world.Outputs[ObsOutputKind.Stream] = status);
+            }
+
+            // What OBS Studio sends when the stream stopped: a client that has ended the connection does not read it, and the send can fail.
+            public async Task StreamStoppedAsync()
+            {
+                try
+                {
+                    await this.Rig.Responder.SendEventAsync("StreamStateChanged", new { outputActive = false, outputState = "OBS_WEBSOCKET_OUTPUT_STOPPED" }, OutputEvents);
+                }
+                catch (Exception exception) when (exception is IOException or WebSocketException or ObjectDisposedException or InvalidOperationException)
+                {
+                    // The model ended the connection.
+                }
             }
 
             // The client has connected again (this many connections in all), and the model has read everything on it (this many times since the first), and says so.
