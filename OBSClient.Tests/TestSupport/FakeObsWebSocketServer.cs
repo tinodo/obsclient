@@ -36,6 +36,7 @@
         private Task? _acceptLoop;
         private TcpClient? _tcpClient;
         private WebSocket? _socket;
+        private int _accepted;
         private bool _stopped;
 
         /// <summary>Initializes a new instance of the <see cref="FakeObsWebSocketServer"/> class.</summary>
@@ -57,6 +58,9 @@
         }
 
         public int Port { get; }
+
+        /// <summary>Gets the number of connections that the server has taken: the upgrade to a WebSocket is done. A client that makes a second connection that it does not need shows here.</summary>
+        public int AcceptedConnections => Volatile.Read(ref _accepted);
 
         /// <summary>Gets the number of clients that the server accepted and that have not sent their upgrade request yet.</summary>
         public int PendingUpgrades
@@ -138,6 +142,7 @@
 
                     _tcpClient = client;
                     _socket = WebSocket.CreateFromStream(stream, new WebSocketCreationOptions { IsServer = true });
+                    Interlocked.Increment(ref _accepted);
                     _connectionSignal.Release();
                 }
             }
@@ -301,6 +306,28 @@
         }
 
         /// <summary>
+        /// Waits for the client to close the connection, and returns the close status and the description that it sent. Anything else that arrives first is skipped.
+        /// </summary>
+        public async Task<(WebSocketCloseStatus? Status, string? Description)> ReceiveCloseAsync(TimeSpan timeout)
+        {
+            if (_socket is null)
+            {
+                await WaitForConnectionAsync(timeout).ConfigureAwait(false);
+            }
+
+            using var cts = new CancellationTokenSource(timeout);
+            var buffer = new byte[8192];
+            while (true)
+            {
+                var result = await _socket!.ReceiveAsync(new ArraySegment<byte>(buffer), cts.Token).ConfigureAwait(false);
+                if (result.MessageType == WebSocketMessageType.Close)
+                {
+                    return (result.CloseStatus, result.CloseStatusDescription);
+                }
+            }
+        }
+
+        /// <summary>
         /// Waits for the next client Request message (op 6) and returns its requestType, requestId and requestData.
         /// </summary>
         public async Task<(string RequestType, string RequestId, JsonElement? RequestData)> ReceiveRequestAsync(TimeSpan timeout)
@@ -384,6 +411,19 @@
                 var last = offset + count >= bytes.Length;
                 await _socket!.SendAsync(new ArraySegment<byte>(bytes, offset, count), WebSocketMessageType.Text, last, CancellationToken.None).ConfigureAwait(false);
             }
+        }
+
+        /// <summary>
+        /// Sends one frame of a text message: <paramref name="endOfMessage"/> false leaves the message open, for a server that never finishes one.
+        /// </summary>
+        public async Task SendFrameAsync(string text, bool endOfMessage)
+        {
+            if (_socket is null)
+            {
+                await WaitForConnectionAsync(DefaultTimeout).ConfigureAwait(false);
+            }
+
+            await _socket!.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes(text)), WebSocketMessageType.Text, endOfMessage, CancellationToken.None).ConfigureAwait(false);
         }
 
         private async Task SendJsonAsync(object payload)
