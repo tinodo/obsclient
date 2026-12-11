@@ -5,9 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 [Semantic Versioning](https://semver.org/).
 For history before 4.0.0, see [GitHub Releases](https://github.com/tinodo/obsclient/releases).
 
-## [4.1.0] - Unreleased
+## [4.1.0] - 2026-12-11
 
-What is new since 4.0.0. It is not released yet.
+A minor release: it adds two settings that bound what a server that you do not control (or a computer that is held up) can make the library keep in memory, and it fixes a race in `ConnectAsync`. They come from a review of the whole code of the library on 2026-12-09, which found nothing critical or high; this is everything in it that needed a change of the package. **Nothing is removed or changed in the API**: code that was compiled against 4.0.0 runs as it did, and the versions of 4 add to the API and do not break it (see *Compatibility*).
+
+**Two limits are on by default now.** Both are far above what OBS Studio sends in normal use, but they are limits, so read this before you update:
+
+- A message of OBS Studio that is larger than 128 MiB ends the connection (close code 1009), unless you raise `ObsClient.MaxMessageSize`. This matters for `GetSourceScreenshot` without an image width and height (the image has the full resolution of the source) and for a batch of requests, which OBS Studio answers with one message.
+- When more than 100,000 events of OBS Studio wait for the model, the model ends the connection (close code 1008) and reads everything again on the next one (`AutoReconnect`), unless you raise `ObsModelOptions.MaxPendingEvents`. A model that keeps up never gets near it.
 
 ### Added
 
@@ -31,6 +36,11 @@ What is new since 4.0.0. It is not released yet.
 - **Two calls of `ConnectAsync` that overlapped could make two connections.** Both found the client disconnected and made a session: the second replaced the first as the active one, and the
   first went on to open a socket that `Disconnect()` could no longer end, with the settings of the other call. The check, the session and the state `Connecting` are one step now, so the second call
   finds the client connecting and does nothing, as `ConnectAsync` always did for a client that is not disconnected (it returns `true`). The reconnect of `AutoReconnect` takes the same step.
+
+### Compatibility
+
+- **Checked against the released package.** .NET's package validation (ApiCompat) of this build against the published 4.0.0 reports no break: no public member is removed or changed. The only difference in the public API is the three new members `ObsClient.MaxMessageSize`, `ObsClient.DefaultMaxMessageSize` and `ObsModelOptions.MaxPendingEvents`: the check the other way round (the build of 4.0.0 against this package) reports exactly those, and nothing else.
+- **OBS Studio 32.2.0 was seen to freeze** on Linux (with software rendering on a virtual display) when the video settings are changed a moment after a profile was made: OBS Studio answers nothing any more. It is in OBS Studio and not in the client, and it is not known whether it happens elsewhere. *The settings of OBS Studio itself* in the article about the model says what avoided it.
 
 ## [4.0.0-rc.3] - 2026-11-09
 

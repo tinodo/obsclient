@@ -49,10 +49,10 @@ await obs.Scenes["Gaming Scene"].Items["Webcam"].SetEnabledAsync(false);
 
 ## Installation
 Install from the [NuGet Gallery](https://www.nuget.org/packages/OBSClient)   
-Or through the NuGet CLI: `NuGet\Install-Package OBSClient -Version 4.0.0`  
-From the command line: `dotnet add package OBSClient --version 4.0.0`  
+Or through the NuGet CLI: `NuGet\Install-Package OBSClient -Version 4.1.0`  
+From the command line: `dotnet add package OBSClient --version 4.1.0`  
 
-**4.0.0 is the first stable release of 4.0.** The public API of the client and of `ObsModel` (OBS Studio by name) is closed: the versions of 4 that follow add to it, and do not break it.
+**4.1.0 is the current stable release of 4** (4.0.0 was the first). The public API of the client and of `ObsModel` (OBS Studio by name) is closed: the versions of 4 add to it, and do not break it.
 It targets `net10.0` only; an application on .NET 8 or 9 stays on 4.0.0-rc.1, which also has the `net8.0` library.
 Please report what you find in an [issue](https://github.com/tinodo/obsclient/issues).
 
