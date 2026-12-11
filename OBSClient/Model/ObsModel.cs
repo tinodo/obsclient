@@ -351,6 +351,7 @@ namespace OBSStudioClient.Model
             ValidateTimeout(options.WriteTimeout, nameof(options.WriteTimeout));
             ValidateTimeout(options.OutputStepTimeout, nameof(options.OutputStepTimeout));
             ArgumentOutOfRangeException.ThrowIfLessThan(options.MaxPendingNotifications, 1, nameof(options.MaxPendingNotifications));
+            ArgumentOutOfRangeException.ThrowIfLessThan(options.MaxPendingEvents, 1, nameof(options.MaxPendingEvents));
             if ((options.HighVolume & ~ObsHighVolume.All) != 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(options.HighVolume), options.HighVolume, "HighVolume has a flag that does not exist.");

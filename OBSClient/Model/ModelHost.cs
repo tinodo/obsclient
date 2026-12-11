@@ -80,6 +80,15 @@ namespace OBSStudioClient.Model
         private readonly ModelAudioLevels? _audioLevels;
         private readonly ModelNoticeHold _held;
         private readonly Channel<HostItem> _inbox = Channel.CreateUnbounded<HostItem>(new UnboundedChannelOptions { SingleReader = true, AllowSynchronousContinuations = false });
+
+        // How many events wait in the inbox for the loop (the one that the loop is handling is not counted). The loop only applies them, and nothing of the application runs on it, so it
+        // keeps up with the client unless it is held up, or the server sends more than the model can apply: then the inbox would grow with every event that arrives. It is bounded: see Admit.
+        private readonly int _maxWaitingEvents;
+        private int _waitingEvents;
+
+        // The connection that was ended because more events waited than may (0 when none), and how many events were dropped because of that (see Admit).
+        private int _endedSession;
+        private long _droppedEvents;
         private readonly CancellationTokenSource _stopping = new();
         private readonly List<SettleWaiter> _settleWaiters = new();
         private readonly List<ConfirmWaiter> _confirmWaiters = new();
@@ -122,6 +131,7 @@ namespace OBSStudioClient.Model
             this._readTimeout = options.ReadTimeout;
             this._engine = new ModelEngine(new ModelEngineOptions { TombstoneRetention = RetentionFor(options.ReadTimeout), OutputStepTimeout = options.OutputStepTimeout, HighVolume = options.HighVolume });
             this._held = new ModelNoticeHold(options.MaxPendingNotifications);
+            this._maxWaitingEvents = options.MaxPendingEvents;
             this._publisher = new ModelPublisher(model, options.IgnoreCase);
             if (options.HighVolume.HasFlag(ObsHighVolume.AudioLevels))
             {
@@ -223,6 +233,12 @@ namespace OBSStudioClient.Model
         /// <summary>Gets the number of waits for the end of the connection that the loop holds. It is for tests.</summary>
         internal int DisconnectWaiterCount => Volatile.Read(ref this._disconnectWaiterCount);
 
+        /// <summary>Gets the number of events that wait in the inbox for the loop. It is for tests.</summary>
+        internal int WaitingEvents => Volatile.Read(ref this._waitingEvents);
+
+        /// <summary>Gets the number of events that were dropped because more events waited than may (see <see cref="Admit"/>). It is for tests.</summary>
+        internal long DroppedEvents => Interlocked.Read(ref this._droppedEvents);
+
         /// <summary>Starts the loop, and the observation of the client.</summary>
         public void Start()
         {
@@ -236,6 +252,7 @@ namespace OBSStudioClient.Model
             try
             {
                 this._client.PropertyChanged += this.OnClientPropertyChanged;
+                this._client.SetReconnectGate(this.CanReconnect);
                 this._timer = this._time.CreateTimer(_ => this.Post(new HostItem { Kind = HostItemKind.Wake }), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
                 this._loop = Task.Run(this.RunAsync);
             }
@@ -251,6 +268,7 @@ namespace OBSStudioClient.Model
         {
             this._stopped = true;
             this._client.PropertyChanged -= this.OnClientPropertyChanged;
+            this._client.SetReconnectGate(null);
             this._client.SetIngressTap(null);
             this._inbox.Writer.TryComplete();
             this._stopping.Cancel();
@@ -374,7 +392,8 @@ namespace OBSStudioClient.Model
             return waiter.Task;
         }
 
-        // Called by the receive loop of the client: it only puts the item in the inbox. Events that the model does not need are not even queued.
+        // Called by the receive loop of the client: it only puts the item in the inbox, and never waits. Events that the model does not need are not even queued, and when more events
+        // wait than may (see Admit) the connection is ended.
         private void OnIngress(IngressItem item)
         {
             // The levels of the audio are a stream that does not need the engine, and they are the only thing that comes twenty times a second: they are kept where they arrive.
@@ -388,19 +407,77 @@ namespace OBSStudioClient.Model
                 return;
             }
 
+            if (item.Kind == IngressKind.Event && !this.Admit(item))
+            {
+                return;
+            }
+
             if (item.Kind == IngressKind.Event && IsCollectionEvent(item.Event!.EventType))
             {
                 // Counted before the item is queued, so that the loop never handles more of them than were read.
                 Interlocked.Increment(ref this._collectionEventsRead);
             }
 
-            this.Post(new HostItem { Kind = HostItemKind.Ingress, Ingress = item });
+            if (!this.Post(new HostItem { Kind = HostItemKind.Ingress, Ingress = item }) && item.Kind == IngressKind.Event)
+            {
+                // The loop has ended: nothing will take the event out of the inbox.
+                Interlocked.Decrement(ref this._waitingEvents);
+            }
+
             this.AfterIngressPosted?.Invoke(item);
         }
 
         private static bool IsCollectionEvent(EventType eventType)
         {
             return eventType is EventType.CurrentSceneCollectionChanging or EventType.CurrentSceneCollectionChanged;
+        }
+
+        // Whether an event is put in the inbox. When more events wait than may (ObsModelOptions.MaxPendingEvents) the loop does not keep up: it is held up, or the server sends more than the
+        // model can apply, and an inbox that grows with every event would take all of the memory. The model does not try to go on without the events that it would have to drop: what an event
+        // tells (the removal of what OBS Studio goes on listing, the start or the end of an output) is not all in what a read gives back. The connection is ended instead, as if it was lost,
+        // and what arrives on it meanwhile is dropped: the connection that replaces it (AutoReconnect) is read from the start, which is what the model does after a lost one.
+        // The receive loop reads nothing more once the connection is ended, so at most one event goes over the number on a connection: the first that does not fit. It is queued all the same
+        // when the model cannot do without it once the connection is gone (see IsEssential).
+        private bool Admit(IngressItem item)
+        {
+            if (Interlocked.Increment(ref this._waitingEvents) <= this._maxWaitingEvents)
+            {
+                return true;
+            }
+
+            // Once for each connection. It is ended before anything of the application runs (a logger can wait): nothing is written on it from then on. Not on the loop (nothing of the
+            // application runs there, and it is the loop that does not keep up): this is the receive loop of the client, which stops reading when it returns.
+            if (Interlocked.Exchange(ref this._endedSession, item.SessionId) != item.SessionId)
+            {
+                this._client.CloseSession(item.SessionId, WebSocketCloseCode.PolicyViolation, "The model could not keep up with the events of OBS Studio.");
+                this._logger.LogWarning(
+                    "More than {Capacity} events of OBS Studio are waiting for the model. The connection is ended, and the model reads everything again on the one that replaces it (when AutoReconnect is on).",
+                    this._maxWaitingEvents);
+            }
+
+            if (IsEssential(item.Event!.EventType))
+            {
+                return true;
+            }
+
+            Interlocked.Decrement(ref this._waitingEvents);
+            Interlocked.Increment(ref this._droppedEvents);
+            return false;
+        }
+
+        // The events that the model cannot do without when the connection is ended: a change of the scene collection (the gate of the writes counts them as they are read, and the loop has to see
+        // them in order), and that OBS Studio exits (nothing can be read once it is gone, and it is what tells a closed OBS Studio from a lost connection).
+        private static bool IsEssential(EventType eventType)
+        {
+            return IsCollectionEvent(eventType) || eventType == EventType.ExitStarted;
+        }
+
+        // Asked by the reconnect of the client: once a connection was ended because too many events waited (see Admit), no other is made while any of them still waits. A loop that is held up
+        // would have the next connection overflow at once, and a connection that is made again and again would put an event over the number every time (see IsEssential): the inbox is bounded
+        // by the number and one more, not by the number of times that the connection is made.
+        private bool CanReconnect()
+        {
+            return Volatile.Read(ref this._endedSession) == 0 || Volatile.Read(ref this._waitingEvents) <= 0;
         }
 
         // The client decides by itself, a little after it has reported the end of a connection, that it will not reconnect (OBS Studio ended the session on
@@ -449,6 +526,12 @@ namespace OBSStudioClient.Model
                 {
                     while (reader.TryRead(out var item))
                     {
+                        if (item.Kind == HostItemKind.Ingress && item.Ingress.Kind == IngressKind.Event)
+                        {
+                            // It has left the inbox: it does not count as waiting any more (see Admit).
+                            Interlocked.Decrement(ref this._waitingEvents);
+                        }
+
                         try
                         {
                             this.Handle(item);

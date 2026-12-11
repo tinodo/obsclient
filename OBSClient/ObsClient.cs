@@ -673,6 +673,36 @@
             }
         }
 
+        // Ends the connection with that number for a reason of the client (the model that follows it cannot keep up with it): it is closed with the code, which ConnectionClosed reports, and AutoReconnect
+        // is left as it is, so that a connection is made in its place when it is on (Disconnect() and EndSession switch it off: they are for a connection that nobody wants). Called on the receive loop
+        // (from the ingress tap), the loop does not wait for a message, so it stops at once and the close frame is written with the code. From another thread, while the loop waits for a message, ending
+        // the wait drops the connection, as Disconnect() does, and the reason is reported all the same. Returns whether there was such a connection.
+        internal bool CloseSession(int sessionId, WebSocketCloseCode code, string description)
+        {
+            ConnectionSession? session;
+            lock (_syncRoot)
+            {
+                session = this._session;
+            }
+
+            if (session is null || session.Id != sessionId)
+            {
+                return false;
+            }
+
+            SetClientClose(session, code, description);
+            try
+            {
+                session.Cancellation.Cancel();
+                return true;
+            }
+            catch (ObjectDisposedException)
+            {
+                // The connection ended and let go of its resources already.
+                return false;
+            }
+        }
+
         /// <summary>
         /// Sends a Batch Request.
         /// </summary>
@@ -1576,7 +1606,7 @@
                 {
                     // Not a message that OBS Studio sends: nothing of it is kept, and the connection is closed with the code that says why (see CloseConnectionAsync).
                     _logger.LogWarning("A message of OBS Studio is larger than MaxMessageSize ({MaxMessageSize} bytes); closing the connection.", maxMessageSize);
-                    session.MessageTooBig = true;
+                    SetClientClose(session, WebSocketCloseCode.MessageTooBig, "A message of OBS Studio was larger than MaxMessageSize.");
                     return true;
                 }
 
@@ -1595,6 +1625,15 @@
             return false;
         }
 
+        // The reason that the client ends a connection for (see ConnectionSession.ClientClose).
+        private sealed record ClientCloseReason(WebSocketCloseCode Code, string Description);
+
+        // Records why the client ends the connection, for CloseConnectionAsync. The first reason stands.
+        private static void SetClientClose(ConnectionSession session, WebSocketCloseCode code, string description)
+        {
+            Interlocked.CompareExchange(ref session.ClientClose, new ClientCloseReason(code, description), null);
+        }
+
         private async Task CloseConnectionAsync(ConnectionSession session)
         {
             var socket = session.Socket;
@@ -1603,11 +1642,12 @@
 
             try
             {
-                if (session.MessageTooBig)
+                if (session.ClientClose is { } clientClose)
                 {
-                    // The client ends the connection itself, because a message was larger than MaxMessageSize: the close code says so to OBS Studio and to the application.
-                    closeCode = WebSocketCloseCode.MessageTooBig;
-                    closeDescription = "A message of OBS Studio was larger than MaxMessageSize.";
+                    // The client ends the connection itself, for a reason of its own (a message that was larger than MaxMessageSize, a model that could not keep up): the close code says so
+                    // to OBS Studio and to the application.
+                    closeCode = clientClose.Code;
+                    closeDescription = clientClose.Description;
                 }
                 else if (session.Cancellation.IsCancellationRequested)
                 {
@@ -1638,8 +1678,8 @@
                     // cancelled, which would make the close handshake fail before it even starts.
                     using var closeTimeout = new CancellationTokenSource(_closeTimeout);
                     await socket.CloseOutputAsync(
-                        session.MessageTooBig ? WebSocketCloseStatus.MessageTooBig : WebSocketCloseStatus.NormalClosure,
-                        session.MessageTooBig ? closeDescription : null,
+                        session.ClientClose is { } reason ? (WebSocketCloseStatus)(int)reason.Code : WebSocketCloseStatus.NormalClosure,
+                        session.ClientClose?.Description,
                         closeTimeout.Token).ConfigureAwait(false);
                 }
             }
@@ -1801,7 +1841,7 @@
 
         private void ReconnectTimerCallback(object? state)
         {
-            if (this._autoReconnect && this._connectionState == ConnectionState.Disconnected)
+            if (this._autoReconnect && this._connectionState == ConnectionState.Disconnected && this.ReconnectAllowed)
             {
                 // The same step as ConnectAsync takes: a call of ConnectAsync that overlaps this callback makes no second session, whichever comes first.
                 ConnectionSession? session;
@@ -1869,8 +1909,11 @@
             /// <summary>1 once the connection has ended and everything that was waiting on it has been failed.</summary>
             public int Closed;
 
-            /// <summary>Whether the receive loop ended the connection because a message was larger than <see cref="ObsClient.MaxMessageSize"/>: the close code says so.</summary>
-            public bool MessageTooBig;
+            /// <summary>
+            /// Why the client ends this connection for a reason of its own (a message that is larger than <see cref="ObsClient.MaxMessageSize"/>, a model that cannot keep up with the events), or null
+            /// when it does not: the close code says why to OBS Studio and to the application. The first reason stands.
+            /// </summary>
+            public ClientCloseReason? ClientClose;
 
             /// <summary>What became of the attempt of <see cref="ObsClient.ConnectAsync"/> that made this session: it is decided once, by the token or by the end of the attempt.</summary>
             public int Attempt;
