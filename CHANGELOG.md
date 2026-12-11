@@ -18,6 +18,13 @@ What is new since 4.0.0. It is not released yet.
     `GetSourceScreenshot` without an image width and height gives the image at the full resolution of the source, and OBS Studio answers a batch of requests with one message that holds
     all of its results. **Raise `MaxMessageSize` before you ask for an answer that can be larger than 128 MiB**, or that answer ends the connection. Lower it when you do not ask for such
     answers and connect to a server that you do not control. The smallest value is 4096, and a change holds at once, also for the message that is being received.
+- **`ObsModelOptions.MaxPendingEvents`** (default 100,000): how many events of OBS Studio may wait for the model. The inbox of the loop of the model had no limit. The loop only applies the events, and
+  nothing of the application runs on it, so in normal use it keeps up and this number is never reached; but a loop that was held up, or a server that sent more than the model can apply, made the
+  events pile up in memory without a limit. When more than this number wait, the model ends the connection (close code `PolicyViolation`, 1008, which `ObsClient.ConnectionClosed` reports): the event that
+  does not fit is dropped, and nothing more is read on that connection (what an event told that is not a state of the model, such as a custom event or a screenshot that was saved, is lost). It does not try
+  to go on without those events, because what an event tells is not all in what a read gives back (that OBS Studio removed something that it goes on listing,
+  that an output started or stopped): it is as if the connection was lost. With `AutoReconnect` on, the connection is made again once the model has applied the events that waited, the model reads
+  everything, and `Resynchronized` is raised; with it off, the model is `Disconnected`. Lower the number when you connect to a server that you do not control.
 
 ### Fixed
 

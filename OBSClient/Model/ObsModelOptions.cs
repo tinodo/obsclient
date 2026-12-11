@@ -85,6 +85,26 @@ namespace OBSStudioClient.Model
         public int MaxPendingNotifications { get; set; } = 10_000;
 
         /// <summary>
+        /// Gets or sets how many events of OBS Studio may wait for the model at the most. The default is 100,000.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The model applies the events one at a time, in order, and nothing of yours runs on the loop that does it, so in normal use it keeps up with OBS Studio and this number is
+        /// never reached. When it is held up (the computer has no thread to give it, say), or a server sends more than it can apply, the events that it has not applied wait in memory.
+        /// When more than this number wait, the model ends the connection, with the close code <see cref="WebSocketCloseCode.PolicyViolation"/> that <see cref="ObsClient.ConnectionClosed"/>
+        /// reports, so that the memory does not grow for ever. The event that does not fit is dropped, and nothing more is read on that connection (what an event told that is not a state of the
+        /// model, such as a custom event or a screenshot that was saved, is lost). It does not try to go on without those events: what an event tells (that OBS Studio
+        /// removed something that it goes on listing, that an output started or stopped) is not all in what the model reads. So it is as if the connection was lost: when
+        /// <see cref="AutoReconnect"/> is on, the connection is made again once the model has applied the events that waited, and the model reads everything, and
+        /// <see cref="ObsModel.Resynchronized"/> is raised; when it is off, the model is <see cref="ObsModelState.Disconnected"/>.
+        /// </para>
+        /// <para>
+        /// Lower it when you connect to a server that you do not control (see also <see cref="ObsClient.MaxMessageSize"/>).
+        /// </para>
+        /// </remarks>
+        public int MaxPendingEvents { get; set; } = 100_000;
+
+        /// <summary>
         /// Gets or sets how long a change waits for the model to show it, after OBS Studio has answered the request. The default is 1 second. It must be between 1 millisecond
         /// and 24 days.
         /// </summary>

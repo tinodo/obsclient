@@ -47,6 +47,24 @@ namespace OBSStudioClient
             return Interlocked.CompareExchange(ref this._ingressTap, tap, null) is null;
         }
 
+        private Func<bool>? _reconnectGate;
+
+        /// <summary>
+        /// Sets the one observer that is asked, every time that the reconnect of <see cref="AutoReconnect"/> is due, whether a connection may be made now, or removes it with
+        /// <see langword="null"/>. The model that follows the client does not want another connection while it has not applied what the one that ended gave it (see <c>ModelHost.Admit</c>).
+        /// </summary>
+        /// <param name="gate">
+        /// The observer: when it says no, the reconnect waits for the next time that it is due, and <see cref="AutoReconnect"/> is left as it is. It is called on a thread of a timer: it
+        /// must not block. A call of <see cref="ConnectAsync"/> is not asked.
+        /// </param>
+        internal void SetReconnectGate(Func<bool>? gate)
+        {
+            Volatile.Write(ref this._reconnectGate, gate);
+        }
+
+        /// <summary>Gets whether the reconnect of <see cref="AutoReconnect"/> may make a connection now (see <see cref="SetReconnectGate"/>).</summary>
+        private bool ReconnectAllowed => Volatile.Read(ref this._reconnectGate) is not { } gate || gate();
+
         /// <summary>
         /// Sends a request, and returns the response message, which carries its number (<see cref="RequestResponseMessage.IngressSequence"/>).
         /// </summary>
