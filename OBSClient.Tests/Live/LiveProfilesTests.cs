@@ -168,6 +168,7 @@ namespace OBSStudioClient.Tests.Live
                 await StepAsync("04 SetCurrentProfile to the profile that is the current one", () => client.SetCurrentProfile(profile));
 
                 output.WriteLine($"Settings of the new profile: {await SettingsAsync()}");
+                await LiveObs.WaitForTheInterfaceAsync(client);
                 await StepAsync("05 SetVideoSettings (1280x720 at 30/1) in the new profile", () => client.SetVideoSettings(30, 1, 1280, 720, 1280, 720));
                 await StepAsync("06 SetVideoSettings with an fps that is not valid (0 as the numerator)", () => client.SetVideoSettings(fpsNumerator: 0));
                 await StepAsync("07 SetStreamServiceSettings (rtmp_custom)", () => client.SetStreamServiceSettings("rtmp_custom", new { server = "rtmp://127.0.0.1/obsclient-live", key = "not-a-key" }));
