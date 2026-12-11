@@ -91,6 +91,25 @@ namespace OBSStudioClient.Tests.Live
         /// <param name="what">What it is called for.</param>
         /// <returns>The name.</returns>
         public static string UniqueName(string what) => $"{NamePrefix}{Guid.NewGuid():N}"[..(NamePrefix.Length + 8)] + "-" + what;
+
+        /// <summary>
+        /// Returns when the thread of the user interface of OBS Studio has answered a request, so it has finished what it was doing before: it is asked to make the program scene the scene that it is
+        /// already, which changes nothing.
+        /// </summary>
+        /// <remarks>
+        /// OBS Studio 32.2.0 on Linux (software rendering on a virtual display, as in the live job) can freeze when the video settings are changed (<c>SetVideoSettings</c>) a moment after a profile was
+        /// created: its log stops after the creation of the profile and it answers nothing any more. It was seen three times in one day in the live job of the newest OBS Studio, in
+        /// <c>TheSettingsOfAProfile_AreAskedForAndChanged_AndBelongToTheProfile</c>, and reproduced by running the tests of the profiles in a loop on the runner: without this call OBS Studio froze in both
+        /// of the two runs (at the 5th and the 18th turn), with it in none of two runs of 40 turns (waiting a second instead did not freeze it in one run of 40 turns either). So the tests ask for it where
+        /// a change of the video settings follows the creation of a profile closely.
+        /// </remarks>
+        /// <param name="client">The client that is connected to OBS Studio.</param>
+        /// <returns>A task that completes when OBS Studio has answered.</returns>
+        public static async Task WaitForTheInterfaceAsync(ObsClient client)
+        {
+            var program = await client.GetCurrentProgramScene();
+            await client.SetCurrentProgramScene(SceneRef.FromUuid(program.SceneUuid));
+        }
     }
 
     /// <summary>A test against a real OBS Studio that only reads from it: it is skipped without <c>OBS_LIVE_PORT</c>.</summary>
