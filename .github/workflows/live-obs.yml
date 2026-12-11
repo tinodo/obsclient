@@ -128,9 +128,18 @@ jobs:
             sleep 0.5
           done
 
-          DISPLAY=:99 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_RUNTIME_DIR="$home/runtime" LIBGL_ALWAYS_SOFTWARE=1 QT_QPA_PLATFORM=xcb \
-            nohup obs --multi --disable-shutdown-check --disable-missing-files-check > "$home/obs-stdout.log" 2>&1 &
+          # OBS Studio runs in a subshell that writes down how it ended: nothing else says it when OBS Studio dies in the middle of the tests (they only see that the connection
+          # ends, and that the ones after it are refused). The status is 128 plus the number of the signal when a signal ended it: 139 is a crash (SIGSEGV), 134 an abort, 137 a kill.
+          # The step runs with bash -e, which the subshell inherits: a program that ends with a status that is not 0 would end the subshell before it wrote anything, so the status is
+          # taken in a list with || (which -e does not act on).
+          (
+            status=0
+            DISPLAY=:99 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_RUNTIME_DIR="$home/runtime" LIBGL_ALWAYS_SOFTWARE=1 QT_QPA_PLATFORM=xcb \
+              nohup obs --multi --disable-shutdown-check --disable-missing-files-check > "$home/obs-stdout.log" 2>&1 || status=$?
+            echo "OBS Studio ended with exit status $status at $(date -u +%H:%M:%S) UTC." > "$home/obs-ended.txt"
+          ) &
           obs_pid=$!
+          echo "$obs_pid" > "$home/obs.pid"
 
           {
             echo "OBS_HOME=$home"
@@ -179,6 +188,22 @@ jobs:
           OBS_LIVE_UUIDS: ${{ matrix.uuids }}
         run: dotnet test OBSClient.Tests/OBSClient.Tests.csproj --configuration Release --framework net10.0 --filter "FullyQualifiedName~.Live." --logger "console;verbosity=detailed"
 
+      # Says how OBS Studio ended, or that it is still running: a failure of the tests can be OBS Studio that crashed or was killed, and the log of OBS Studio does not say it.
+      - name: Say how OBS Studio ended
+        if: ${{ always() }}
+        run: |
+          if [ -f "$OBS_HOME/obs-ended.txt" ]; then
+            cat "$OBS_HOME/obs-ended.txt"
+          elif kill -0 "$(cat "$OBS_HOME/obs.pid")" 2>/dev/null; then
+            echo "OBS Studio is still running."
+          else
+            echo "OBS Studio is not running, and nothing says how it ended."
+          fi
+          echo "--- memory:"
+          free -m
+          echo "--- what the kernel says about OBS Studio (a crash, or a kill for lack of memory):"
+          sudo dmesg 2>/dev/null | grep -iE 'obs|out of memory|oom-kill|segfault|killed process' | tail -n 20 || true
+
       - name: Keep the logs of OBS Studio
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -186,6 +211,7 @@ jobs:
           name: obs-logs-${{ matrix.obs }}
           path: |
             ${{ env.OBS_HOME }}/obs-stdout.log
+            ${{ env.OBS_HOME }}/obs-ended.txt
             ${{ env.OBS_HOME }}/xvfb.log
             ${{ env.OBS_HOME }}/.config/obs-studio/logs/
           if-no-files-found: ignore
